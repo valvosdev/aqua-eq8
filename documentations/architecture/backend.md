@@ -81,7 +81,7 @@ erDiagram
     devices ||--o{ schedules : has
     schedules ||--o{ schedule_steps : has
     devices ||--o{ commands : receives
-    devices ||--o{ device_events : reports
+    devices ||--o{ zone_runs : reports
 ```
 
 | Table | Main columns |
@@ -95,7 +95,7 @@ erDiagram
 | `schedules` | `device_id`, `slot` (0–3), `name`, `is_active`, `start_time`, `interval_seconds`, `synced_at` |
 | `schedule_steps` | `schedule_id`, `position`, `zone_number`, `seconds` |
 | `commands` | `device_id`, `user_id`, `kind`, `zone_number`, `seconds`, `status`, `reason`, `idempotency_key`, `expires_at`, `settled_at` |
-| `device_events` | `device_id`, `kind`, `zone_number`, `source`, `at` |
+| `zone_runs` | `device_id`, `zone_number`, `source` (`app`, `controller`), `user_id`, `started_at`, `ended_at`; at most one open per zone |
 
 Devices keep the ids already flashed on them (`mqtt_tenant_id`, `mqtt_device_id`), separate from our UUIDs.
 

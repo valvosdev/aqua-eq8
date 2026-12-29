@@ -33,6 +33,8 @@ type Device struct {
 	MasterDelaySeconds int
 	LastSeenAt         *time.Time
 	Zones              []Zone
+	// Activity holds the last runs, newest first. Only the reads for users fill it.
+	Activity []ZoneRun `gorm:"-"`
 }
 
 func (d *Device) Address() Address { return Address{Tenant: d.MqttTenantID, Device: d.MqttDeviceID} }

@@ -94,7 +94,7 @@ The dashboard uses it through `createApiSource` in `packages/client/src/dashboar
 stream; the source also asks for it every 2 seconds, so that a lost stream doesn't leave a tap without an answer.
 
 What the firmware doesn't report, the dashboard doesn't claim: whether the controller is online, the state of the master valve, the next
-run, and who opened a zone.
+run, and whether a button or a schedule opened a zone.
 
 Development builds can switch the dashboard to demo data. That is the only place where it is used.
 

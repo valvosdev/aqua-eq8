@@ -147,7 +147,18 @@ func deviceBody(d *device.Device) map[string]any {
 			"ends_at": utc(z.EndsAt), "max_seconds": z.MaxSeconds,
 		}
 	}
-	return map[string]any{"id": d.ID, "name": d.Name, "last_seen_at": utc(d.LastSeenAt), "zones": zones}
+	activity := make([]any, len(d.Activity))
+	for i, r := range d.Activity {
+		var user any
+		if r.UserID != nil && r.UserName != nil {
+			user = map[string]any{"id": r.UserID, "name": r.UserName}
+		}
+		activity[i] = map[string]any{
+			"id": r.ID, "zone_number": r.ZoneNumber, "source": r.Source, "user": user,
+			"started_at": utc(&r.StartedAt), "ended_at": utc(r.EndedAt),
+		}
+	}
+	return map[string]any{"id": d.ID, "name": d.Name, "last_seen_at": utc(d.LastSeenAt), "zones": zones, "activity": activity}
 }
 
 func commandBody(c *device.Command) map[string]any {

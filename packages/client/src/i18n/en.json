@@ -183,12 +183,17 @@
   },
   "activity": {
     "on": "{{zone}} turned on",
-    "off": "{{zone}} turned off",
+    "watered": "{{zone}} watered for {{duration}}",
+    "short": "less than a minute",
+    "minutes": "{{minutes}} min",
+    "hours": "{{hours}} h {{minutes}} min",
     "detail": "{{when}} · {{source}}",
+    "you": "You",
     "source": {
       "app": "App",
       "button": "Button",
-      "schedule": "Schedule"
+      "schedule": "Schedule",
+      "controller": "Button or schedule"
     }
   },
   "when": {

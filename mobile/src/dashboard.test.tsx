@@ -90,7 +90,9 @@ test("real data: what the controller reports, the background, and a lost connect
     const zones = [1, 2].map((number) => ({
       number, name: `Zone ${number}`, state: number === 2 ? state : "off", is_master: number === 1, ends_at: number === 2 ? ends_at : null, max_seconds: 3600,
     }));
-    const devices = [{ id: "d", name: "Back garden", last_seen_at: new Date().toISOString(), zones }];
+    const now = new Date().toISOString();
+    const activity = [{ id: "r", zone_number: 2, source: "controller", user: null, started_at: now, ended_at: state === "on" ? null : now }];
+    const devices = [{ id: "d", name: "Back garden", last_seen_at: new Date().toISOString(), zones, activity }];
     return act(async () => stream.enqueue(new TextEncoder().encode(`event: snapshot\ndata: ${JSON.stringify({ devices })}\n\n`)));
   };
 
@@ -101,7 +103,9 @@ test("real data: what the controller reports, the background, and a lost connect
   expect(screen.getByText("Live")).toBeTruthy();
   expect(screen.getByText(/^Last report from the controller: Today, /)).toBeTruthy();
   expect(screen.getByText(/^(10:00|9:5\d) left$/)).toBeTruthy();
-  for (const absent of ["Demo data", "Next run", "Recent activity"]) expect(screen.queryByText(absent)).toBeNull();
+  for (const absent of ["Demo data", "Next run"]) expect(screen.queryByText(absent)).toBeNull();
+  expect(screen.getByText("Zone 2 turned on")).toBeTruthy();
+  expect(screen.getByText(/^Today, .* · Button or schedule$/)).toBeTruthy();
   await send("on", null);
   expect(await screen.findByText("Started at the controller")).toBeTruthy();
 
@@ -121,4 +125,5 @@ test("real data: what the controller reports, the background, and a lost connect
   await send("off", null);
   expect(await screen.findByText("Live")).toBeTruthy();
   expect(button("Start Zone 2")).toBeEnabled();
+  expect(screen.getByText("Zone 2 watered for less than a minute")).toBeTruthy();
 });

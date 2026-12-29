@@ -65,7 +65,10 @@ test("shows what the controller reported, and says nothing about what nobody kno
   expect(w.seen).toHaveLength(1); // never first as old and then as new
   expect(w.now()).toMatchObject({ live: true, device: { name: "Garden", online: null, lastSeenAt: "2027-04-02T06:00:00Z" } });
   expect(w.now()).not.toHaveProperty("nextRun");
-  expect(w.now()).not.toHaveProperty("activity");
+  expect(w.now().activity).toBeUndefined(); // a server from before it existed
+  const run = { id: "r", zone_number: 2, source: "app", user: { id: "u", name: "Ana" }, started_at: "t1", ended_at: null };
+  await w.send("device", { ...garden(), activity: [run] });
+  expect(w.now().activity).toEqual([{ id: "r", zoneNumber: 2, source: "app", user: { id: "u", name: "Ana" }, startedAt: "t1", endedAt: null }]);
   await w.send("device", garden("on"));
   expect(w.now().zones[1]).toMatchObject({ state: "on", endsAt: null });
   expect(w.now().zones[0]).toMatchObject({ isMaster: true, state: "unknown" }); // the firmware never reports it

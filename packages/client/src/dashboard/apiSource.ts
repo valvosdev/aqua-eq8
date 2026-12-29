@@ -33,6 +33,7 @@ export function createApiSource({ request, open }: Pick<SessionManager, "request
       device: device ? { id: device.id, name: device.name, online: null, lastSeenAt: device.lastSeenAt } : null,
       // The firmware says nothing when the master valve opens or closes. "Off" would be wrong while another zone runs.
       zones: device?.zones.map((zone) => (zone.isMaster ? { ...zone, state: "unknown" } : zone)) ?? [],
+      activity: device ? device.activity : [],
       live: isLive,
       updatedAt: new Date(heardAt).toISOString(),
     };

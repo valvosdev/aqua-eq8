@@ -37,8 +37,12 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
   let activity: Activity[] = [];
 
   const at = (ms: number) => new Date(ms).toISOString();
-  const record = (zone: DemoZone, kind: Activity["kind"], when: number) =>
-    activity.push({ id: String(activity.length + 1), zoneNumber: zone.number, kind, source: zone.source, at: at(when) });
+  function record(zone: DemoZone, kind: "on" | "off", when: number) {
+    const open = activity.find((run) => run.zoneNumber === zone.number && !run.endedAt);
+    if (kind === "off" && open) open.endedAt = at(when);
+    if (kind === "on")
+      activity.push({ id: String(activity.length + 1), zoneNumber: zone.number, source: zone.source, user: null, startedAt: at(when), endedAt: null });
+  }
 
   const past = (zone: number, minutesAgo: number, minutes: number, source: Activity["source"]) => {
     const it = { ...zones[zone - 1]!, source };
@@ -73,7 +77,7 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
         endsAt: zone.endsAt ? at(zone.endsAt) : null,
       })),
       nextRun: { scheduleName: "Morning lawns", startsAt: tomorrow.toISOString() },
-      activity: [...activity].sort((a, b) => b.at.localeCompare(a.at) || Number(b.id) - Number(a.id)).slice(0, 6),
+      activity: activity.map((run) => ({ ...run })).sort((a, b) => b.startedAt.localeCompare(a.startedAt) || Number(b.id) - Number(a.id)).slice(0, 6),
     };
   }
 

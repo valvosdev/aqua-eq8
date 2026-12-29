@@ -1,5 +1,5 @@
 import {
-  DEMO_MODES, errorText, formatWhen, radius, spacing, useDashboard, useDashboardSource,
+  DEMO_MODES, describeActivity, errorText, formatWhen, radius, spacing, useAuth, useDashboard, useDashboardSource,
   type DashboardSnapshot, type DashboardSource, type DemoMode, type ZoneChange, type ZoneView,
 } from "@aqua-eq8/client";
 import { useRouter } from "expo-router";
@@ -180,6 +180,7 @@ function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
 
 function Later({ snapshot: { nextRun, activity, zones } }: { snapshot: DashboardSnapshot }) {
   const { t } = useTranslation();
+  const { session } = useAuth();
   return (
     <>
       {nextRun !== undefined && (
@@ -203,14 +204,18 @@ function Later({ snapshot: { nextRun, activity, zones } }: { snapshot: Dashboard
             {t("dashboard.activity")}
           </Text>
           {activity.length === 0 && <Text color="textMuted">{t("dashboard.noActivity")}</Text>}
-          {activity.map((entry) => (
-            <View key={entry.id} accessible>
-              <Text>{t(`activity.${entry.kind}`, { zone: zones.find((zone) => zone.number === entry.zoneNumber)?.name })}</Text>
-              <Text size="sm" color="textMuted">
-                {t("activity.detail", { when: formatWhen(t, entry.at), source: t(`activity.source.${entry.source}`) })}
-              </Text>
-            </View>
-          ))}
+          {activity.map((run) => {
+            const zone = zones.find(({ number }) => number === run.zoneNumber)?.name ?? t("zone.number", { number: run.zoneNumber });
+            const { title, detail } = describeActivity(t, run, zone, session?.user.id);
+            return (
+              <View key={run.id} accessible>
+                <Text>{title}</Text>
+                <Text size="sm" color="textMuted">
+                  {detail}
+                </Text>
+              </View>
+            );
+          })}
         </Card>
       )}
     </>

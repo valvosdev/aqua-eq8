@@ -1,5 +1,5 @@
 import {
-  DEFAULT_DURATION_MINUTES, DEMO_MODES, DURATIONS_MINUTES, errorText, formatCountdown, formatWhen, useCountdown, useDashboard,
+  DEFAULT_DURATION_MINUTES, DEMO_MODES, DURATIONS_MINUTES, describeActivity, errorText, formatCountdown, formatWhen, useAuth, useCountdown, useDashboard,
   useDashboardSource,
   type DashboardSnapshot, type DashboardSource, type DemoMode, type ZoneChange, type ZoneView,
 } from "@aqua-eq8/client";
@@ -221,6 +221,7 @@ function ZoneTile({ zone, current, canStop, onStart, onStop }: TileProps) {
 
 function Aside({ snapshot: { nextRun, activity, zones } }: { snapshot: DashboardSnapshot }) {
   const { t } = useTranslation();
+  const { session } = useAuth();
   return (
     <div className="aside">
       {nextRun !== undefined && (
@@ -242,15 +243,17 @@ function Aside({ snapshot: { nextRun, activity, zones } }: { snapshot: Dashboard
           <h2>{t("dashboard.activity")}</h2>
           {activity.length === 0 && <p className="muted">{t("dashboard.noActivity")}</p>}
           <ul className="activity">
-            {activity.map((entry) => (
-              <li key={entry.id}>
-                {t(`activity.${entry.kind}`, { zone: zones.find((zone) => zone.number === entry.zoneNumber)?.name })}
-                <br />
-                <span className="muted small">
-                  {t("activity.detail", { when: formatWhen(t, entry.at), source: t(`activity.source.${entry.source}`) })}
-                </span>
-              </li>
-            ))}
+            {activity.map((run) => {
+              const zone = zones.find(({ number }) => number === run.zoneNumber)?.name ?? t("zone.number", { number: run.zoneNumber });
+              const { title, detail } = describeActivity(t, run, zone, session?.user.id);
+              return (
+                <li key={run.id}>
+                  {title}
+                  <br />
+                  <span className="muted small">{detail}</span>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -316,12 +319,15 @@ function Placeholders() {
         <div className="device">
           <div className="placeholder" style={{ width: "10rem", height: "4.5rem" }} />
         </div>
-        <div>
+        <div className="columns">
           <ul className="zones below-title">
             {Array.from({ length: 8 }, (_, i) => (
               <li key={i} className="zone placeholder" />
             ))}
           </ul>
+          <div className="aside">
+            <div className="card placeholder" style={{ height: "16rem" }} />
+          </div>
         </div>
       </div>
     </>

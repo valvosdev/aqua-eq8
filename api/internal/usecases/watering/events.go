@@ -62,6 +62,11 @@ func (s *ServiceImpl) HandleEvent(ctx context.Context, e Event) error {
 }
 
 func zoneOpened(ctx context.Context, tx Store, z *device.Zone, open []device.Command, now time.Time) error {
+	isNew := z.State == device.Off
+	run := &device.ZoneRun{DeviceID: z.DeviceID, ZoneNumber: z.Number, Source: device.FromController, StartedAt: now}
+	if z.CloseAt != nil { // only a start from the app sets it, also one that was given up
+		run.Source = device.FromApp
+	}
 	z.State, z.ReportedAt = device.On, &now
 	for i := range open {
 		c := &open[i]
@@ -70,8 +75,14 @@ func zoneOpened(ctx context.Context, tx Store, z *device.Zone, open []device.Com
 		}
 		end := now.Add(time.Duration(*c.Seconds) * time.Second)
 		z.EndsAt, z.CloseAt = &end, &end
+		run.Source, run.UserID = device.FromApp, c.UserID
 		c.Settle(device.Done, "", now)
 		if err := tx.SaveCommand(ctx, c); err != nil {
+			return err
+		}
+	}
+	if isNew { // otherwise it is the same report again
+		if err := tx.AddRun(ctx, run); err != nil {
 			return err
 		}
 	}
@@ -88,6 +99,9 @@ func zoneClosed(ctx context.Context, tx Store, d *device.Device, z *device.Zone,
 		z.EndsAt, z.CloseAt = nil, nil
 	}
 	if err := tx.SaveZone(ctx, z); err != nil {
+		return err
+	}
+	if err := tx.EndRun(ctx, d.ID, z.Number, now); err != nil {
 		return err
 	}
 	for i := range open {

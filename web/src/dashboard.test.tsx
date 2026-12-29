@@ -36,7 +36,7 @@ test("at a glance", async () => {
   expect(screen.getByText("Online")).toBeVisible();
   expect(screen.getAllByText("Off")).toHaveLength(8);
   expect(screen.getByText(/^Tomorrow, /)).toBeVisible();
-  expect(screen.getByText("Roses turned off")).toBeVisible();
+  expect(screen.getByText("Roses watered for 10 min")).toBeVisible();
   expect(tile("Master valve").getByText("Master")).toBeVisible();
   expect(tile("Master valve").queryByRole("button")).toBeNull();
 });
@@ -58,7 +58,7 @@ test("starting a zone, step by step, and stopping it", async () => {
   expect(tile("Roses").getByText("On")).toBeVisible();
   expect(tile("Roses").getByText(/^(20:00|19:5\d) left$/)).toBeVisible();
   expect(screen.getByRole("status")).toHaveTextContent("Roses: On");
-  expect(screen.getAllByText("Roses turned on")).toHaveLength(2); // one from the demo's past
+  expect(screen.getByText("Roses turned on")).toBeVisible();
 
   await user.click(button("Stop Roses"));
   expect(tile("Roses").getByText("Stopping…")).toBeVisible();
@@ -75,7 +75,7 @@ test("time runs out", async () => {
   expect(tile("Roses").getByText("On")).toBeVisible();
   await pass(300_000);
   expect(tile("Roses").getByText("Off")).toBeVisible();
-  expect(screen.getAllByText("Roses turned off")).toHaveLength(2);
+  expect(screen.getByText("Roses watered for 5 min")).toBeVisible();
 });
 
 test("cancelling the duration starts nothing", async () => {
@@ -172,6 +172,7 @@ function realServer() {
     });
   const device = (state = "off", ends_at: string | null = null) => ({
     id: "d", name: "Back garden", last_seen_at: new Date().toISOString(),
+    activity: state === "off" ? [] : [{ id: "r", zone_number: 3, source: "app", user: session.user, started_at: new Date().toISOString(), ended_at: null }],
     zones: [1, 2, 3].map((number) => ({
       number, name: `Zone ${number}`, state: number === 3 ? state : "off", is_master: number === 1, ends_at: number === 3 ? ends_at : null, max_seconds: 3600,
     })),
@@ -199,7 +200,9 @@ test("real data: start, on with the time left, off", async () => {
   expect(screen.getByRole("heading", { name: "Back garden" })).toBeVisible();
   expect(screen.getByText("Live")).toBeVisible();
   expect(screen.getByText(/^Last report from the controller: Today, /)).toBeVisible();
-  for (const absent of ["Demo data", "Online", "Next run", "Recent activity"]) expect(screen.queryByText(absent)).toBeNull();
+  for (const absent of ["Demo data", "Online", "Next run"]) expect(screen.queryByText(absent)).toBeNull();
+
+  expect(screen.getByText("Nothing yet")).toBeVisible();
 
   await user.click(button("Start Zone 3"));
   await user.click(button("Start watering"));
@@ -208,6 +211,7 @@ test("real data: start, on with the time left, off", async () => {
   await send("device", device("on", new Date(Date.now() + 600_000).toISOString()));
   await send("command", { ...command(), status: "done" });
   expect(tile("Zone 3").getByText("On")).toBeVisible();
+  expect(screen.getByText("Zone 3 turned on").parentElement).toHaveTextContent(/Today, .* · You$/);
   expect(tile("Zone 1").getByText("State not reported")).toBeVisible();
   expect(tile("Zone 3").getByText(/^(10:00|9:5\d) left$/)).toBeVisible();
 

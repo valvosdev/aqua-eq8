@@ -21,7 +21,7 @@ test("eight zones, all off, with a next run and activity", async () => {
     [1, 2, 3, 4, 5, 6, 7, 8].map((number) => [number, "off", number === 1]),
   );
   expect(Date.parse(seen.now!.nextRun!.startsAt)).toBeGreaterThan(Date.now());
-  expect(seen.now!.activity![0]).toMatchObject({ zoneNumber: 3, kind: "off", source: "button" });
+  expect(seen.now!.activity![0]).toMatchObject({ zoneNumber: 3, source: "button", endedAt: expect.any(String) });
 });
 
 test("a zone waits for the master valve, runs, and turns off by itself", async () => {
@@ -37,10 +37,10 @@ test("a zone waits for the master valve, runs, and turns off by itself", async (
   await pass(1);
   expect(state(2)).toBe("on");
   expect(Date.parse(zone(2).endsAt!) - Date.now()).toBe(600_000);
-  expect(seen.now!.activity![0]).toMatchObject({ zoneNumber: 2, kind: "on", source: "app" });
+  expect(seen.now!.activity![0]).toMatchObject({ zoneNumber: 2, source: "app", endedAt: null });
   await pass(600_000);
   expect([state(1), state(2)]).toEqual(["off", "off"]);
-  expect(seen.now!.activity![0]).toMatchObject({ zoneNumber: 2, kind: "off" });
+  expect(seen.now!.activity![0]).toMatchObject({ zoneNumber: 2, endedAt: new Date().toISOString() });
 });
 
 test("the master stays on until the last zone stops; stop all stops waiting ones too", async () => {
@@ -55,7 +55,7 @@ test("the master stays on until the last zone stops; stop all stops waiting ones
   void source.stopAll();
   await pass(400);
   expect(seen.now!.zones.every((zone) => zone.state === "off")).toBe(true);
-  expect(seen.now!.activity![0]).toMatchObject({ zoneNumber: 2, kind: "off" }); // zone 3 never opened
+  expect(seen.now!.activity![0]).toMatchObject({ zoneNumber: 2, endedAt: expect.any(String) }); // zone 3 never opened
   await pass(10_000);
   expect(state(3)).toBe("off");
 });
@@ -79,7 +79,7 @@ test("a phone that slept through the end shows the zone off", async () => {
   source.subscribe((next) => (now = next), () => undefined);
   await pass(400);
   expect(now!.zones[1]!.state).toBe("off");
-  expect(Date.parse(now!.activity![0]!.at)).toBeLessThan(Date.now() - 3_000_000);
+  expect(Date.parse(now!.activity![0]!.endedAt!)).toBeLessThan(Date.now() - 3_000_000);
 });
 
 test("a device that doesn't answer: 5 seconds, and nothing changed", async () => {

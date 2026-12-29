@@ -12,7 +12,7 @@ import (
 type Store interface {
 	InTx(ctx context.Context, fn func(Store) error) error
 
-	// Devices returns the account's devices with their zones.
+	// Devices returns the account's devices with their zones and their latest runs. So does Device.
 	Devices(ctx context.Context, accountID uuid.UUID) ([]device.Device, error)
 	Device(ctx context.Context, accountID, id uuid.UUID) (*device.Device, error)
 	// LockDevice reads a device with its zones, and makes others who lock it wait until the transaction ends.
@@ -20,6 +20,11 @@ type Store interface {
 	LockDeviceByAddress(ctx context.Context, address device.Address) (*device.Device, error)
 	SaveSeen(ctx context.Context, deviceID uuid.UUID, at time.Time) error
 	SaveZone(ctx context.Context, z *device.Zone) error
+
+	// AddRun does nothing if a run of the zone is still open.
+	AddRun(ctx context.Context, r *device.ZoneRun) error
+	// EndRun ends the zone's open run, if there is one.
+	EndRun(ctx context.Context, deviceID uuid.UUID, zone int, at time.Time) error
 
 	AddCommand(ctx context.Context, c *device.Command) error
 	SaveCommand(ctx context.Context, c *device.Command) error

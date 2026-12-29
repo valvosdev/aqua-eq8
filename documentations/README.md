@@ -29,6 +29,7 @@ Legend: 🟢 exists today · 🟣 new, to be built · 🟠 open question
 | [US-05 Zone commands](user-stories/US-05-zone-commands.md) | Start and stop zones through the API and MQTT | US-02, FW-02, FW-03 |
 | [US-06 Live updates](user-stories/US-06-live-updates.md) | The apps hear at once what the controller reports | US-05 |
 | [US-07 Dashboard with real data](user-stories/US-07-dashboard-real-data.md) | Show and switch the real zones | US-04, US-05, US-06 |
+| [US-08 Recent activity](user-stories/US-08-recent-activity.md) | Which zones were watered, when, for how long and by whom | US-05, US-06, US-07 |
 
 ### Foundation
 

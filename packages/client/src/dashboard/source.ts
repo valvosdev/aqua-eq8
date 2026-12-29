@@ -13,12 +13,17 @@ export interface Zone {
   endsAt: string | null;
 }
 
+/** One time that a zone was open, as the controller reported it. */
 export interface Activity {
   id: string;
   zoneNumber: number;
-  kind: "on" | "off";
-  source: "app" | "button" | "schedule";
-  at: string;
+  /** `controller`: a button or a schedule, and nobody knows which. */
+  source: "app" | "button" | "schedule" | "controller";
+  /** Who started it in the app, if known. */
+  user: { id: string; name: string } | null;
+  startedAt: string;
+  /** Null while the zone is on. */
+  endedAt: string | null;
 }
 
 export interface DashboardSnapshot {

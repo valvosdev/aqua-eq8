@@ -10,6 +10,7 @@ export {
   DEFAULT_DURATION_MINUTES, DURATIONS_MINUTES, useDashboard,
   type ZoneChange, type ZoneStatus, type ZoneView,
 } from "./dashboard/useDashboard";
+export { describeActivity } from "./dashboard/describeActivity";
 export { formatWhen } from "./dashboard/when";
 export { ForgotPasswordFlow, useForgotPassword } from "./forgotPassword/ForgotPasswordFlow";
 export {

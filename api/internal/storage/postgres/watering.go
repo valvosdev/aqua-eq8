@@ -11,6 +11,9 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// activityLength is how many runs a device comes with.
+const activityLength = 10
+
 // WateringStore keeps devices, zones and commands in PostgreSQL.
 type WateringStore struct{ db *gorm.DB }
 
@@ -32,11 +35,45 @@ func byNumber(db *gorm.DB) *gorm.DB { return db.Order("number") }
 func (s *WateringStore) Devices(ctx context.Context, accountID uuid.UUID) ([]device.Device, error) {
 	var out []device.Device
 	err := s.db.WithContext(ctx).Preload("Zones", byNumber).Where("account_id = ?", accountID).Order("created_at, id").Find(&out).Error
-	return out, wrap("list devices", err)
+	if err != nil {
+		return nil, wrap("list devices", err)
+	}
+	return out, s.addActivity(ctx, out)
+}
+
+// addActivity reads the latest runs of all these devices at once.
+func (s *WateringStore) addActivity(ctx context.Context, devices []device.Device) error {
+	if len(devices) == 0 {
+		return nil
+	}
+	at := make(map[uuid.UUID]*device.Device, len(devices))
+	ids := make([]uuid.UUID, len(devices))
+	for i := range devices {
+		ids[i] = devices[i].ID
+		at[ids[i]] = &devices[i]
+	}
+	var runs []device.ZoneRun
+	err := s.db.WithContext(ctx).Raw(`
+		SELECT r.*, u.name AS user_name
+		FROM devices d
+		JOIN LATERAL (SELECT * FROM zone_runs WHERE device_id = d.id ORDER BY started_at DESC, id LIMIT @limit) r ON true
+		LEFT JOIN users u ON u.id = r.user_id
+		WHERE d.id IN @ids
+		ORDER BY r.started_at DESC, r.id`, map[string]any{"limit": activityLength, "ids": ids}).Scan(&runs).Error
+	for _, r := range runs {
+		d := at[r.DeviceID]
+		d.Activity = append(d.Activity, r)
+	}
+	return wrap("list runs", err)
 }
 
 func (s *WateringStore) Device(ctx context.Context, accountID, id uuid.UUID) (*device.Device, error) {
-	return findDevice(s.db.WithContext(ctx).Where("account_id = ? AND id = ?", accountID, id))
+	d, err := findDevice(s.db.WithContext(ctx).Where("account_id = ? AND id = ?", accountID, id))
+	if err != nil {
+		return nil, err
+	}
+	one := []device.Device{*d}
+	return &one[0], s.addActivity(ctx, one)
 }
 
 func (s *WateringStore) LockDevice(ctx context.Context, id uuid.UUID) (*device.Device, error) {
@@ -67,6 +104,15 @@ func (s *WateringStore) SaveSeen(ctx context.Context, deviceID uuid.UUID, at tim
 
 func (s *WateringStore) SaveZone(ctx context.Context, z *device.Zone) error {
 	return wrap("save zone", s.db.WithContext(ctx).Save(z).Error)
+}
+
+func (s *WateringStore) AddRun(ctx context.Context, r *device.ZoneRun) error {
+	return wrap("add run", s.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(r).Error)
+}
+
+func (s *WateringStore) EndRun(ctx context.Context, deviceID uuid.UUID, zone int, at time.Time) error {
+	return wrap("end run", s.db.WithContext(ctx).Model(&device.ZoneRun{}).
+		Where("device_id = ? AND zone_number = ? AND ended_at IS NULL", deviceID, zone).Update("ended_at", at).Error)
 }
 
 func (s *WateringStore) AddCommand(ctx context.Context, c *device.Command) error {

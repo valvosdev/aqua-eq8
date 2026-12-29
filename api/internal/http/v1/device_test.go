@@ -2,6 +2,7 @@ package v1_test
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"testing"
 	"time"
@@ -72,6 +73,11 @@ func TestDeviceEndpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	name, at := "Ana Pop", time.Date(2027, 4, 2, 6, 31, 10, 0, time.FixedZone("", 7200))
+	d.Activity = []device.ZoneRun{
+		{ZoneNumber: 3, Source: device.FromApp, UserID: &profile.UserID, UserName: &name, StartedAt: at},
+		{ZoneNumber: 4, Source: device.FromController, StartedAt: at, EndedAt: &at},
+	}
 	g := &garden{device: d}
 	cfg := &config.Config{}
 	cfg.JWT.Secret = "test"
@@ -121,6 +127,15 @@ func TestDeviceEndpoints(t *testing.T) {
 		}
 		if tc.asked == "on" && (g.zone != 3 || g.seconds != 600) {
 			t.Errorf("asked for zone %d, %d s", g.zone, g.seconds)
+		}
+		if tc.path == path {
+			got, _ := json.Marshal(body["activity"])
+			empty := `"id":"00000000-0000-0000-0000-000000000000"`
+			want := `[{"ended_at":null,` + empty + `,"source":"app","started_at":"2027-04-02T04:31:10Z","user":{"id":"` + profile.UserID.String() + `","name":"Ana Pop"},"zone_number":3},` +
+				`{"ended_at":"2027-04-02T04:31:10Z",` + empty + `,"source":"controller","started_at":"2027-04-02T04:31:10Z","user":null,"zone_number":4}]`
+			if string(got) != want {
+				t.Errorf("activity %s, want %s", got, want)
+			}
 		}
 		if _, leaked := body["mqtt_tenant_id"]; leaked {
 			t.Error("the MQTT ids are in the answer")
