@@ -30,8 +30,8 @@ flowchart TD
 | Module | Does | First story |
 | --- | --- | --- |
 | `authentication` 🟢 basic | Register, verify, login, refresh, logout, reset | US-01 to US-03 |
-| `account` 🟣 | Accounts, members, roles | US-01 |
-| `mailer` 🟣 | Sends codes. One interface with Brevo, SMTP and console versions ([email](deployment.md#email)) | US-01 |
+| `account` 🟢 basic | Accounts, members, roles | US-01 |
+| `mailer` 🟢 | Sends codes. One interface with Brevo, SMTP and console versions ([email](deployment.md#email)) | US-01 |
 | `device` 🟣 | Devices, zones, settings, claiming | Later |
 | `command` 🟣 | Validates, stores, sends and settles commands | Later |
 | `schedule` 🟣 | Stores and syncs schedules | Later |
@@ -97,9 +97,6 @@ erDiagram
 | `commands` | `device_id`, `user_id`, `kind`, `payload`, `status`, `sent_at`, `settled_at`, `reason` |
 | `device_events` | `device_id`, `kind`, `zone_number`, `source`, `at` |
 
-Changes to the current `User` entity: `TenantID` and `Role` move to `account_members`, and `FirstName` with `LastName` becomes
-`name`. No migration has ever run in this repo, so the first one creates the new shape.
-
 Devices keep the ids already flashed on them (`mqtt_tenant_id`, `mqtt_device_id`), separate from our UUIDs.
 
 ## Commands: concurrent and fast
@@ -149,14 +146,6 @@ stateDiagram-v2
 The replica that receives a device message writes PostgreSQL, then publishes to Redis `account:{id}`. Every replica passes it to
 the streams it holds. A lost message is repaired by the next snapshot. The server ends each stream after 10 minutes and the client
 reconnects with a fresh token.
-
-## Existing faults
-
-FND-01 fixed the others. This one belongs to US-02.
-
-| Where | Problem |
-| --- | --- |
-| `internal/http/v1/authentication.go:59` | `time.Hour * TokenExpiry` multiplies two durations and overflows, so expiry is a meaningless time |
 
 ## Quality bar
 

@@ -9,6 +9,8 @@ import (
 	"github.com/labstack/echo/v5/middleware"
 	"github.com/valvosdev/aqua-eq8/api/infrastructure/config"
 
+	"github.com/valvosdev/aqua-eq8/api/infrastructure/token"
+
 	khttp "github.com/valvosdev/aqua-eq8/api/infrastructure/http"
 	"github.com/valvosdev/aqua-eq8/api/internal/health"
 
@@ -26,10 +28,12 @@ type RouterParams struct {
 
 func NewHttpRouter(p RouterParams) {
 	e := p.Echo
+	e.IPExtractor = khttp.ClientAddress(p.Cfg.HTTP.TrustedProxies)
 	// The correlation id comes first, so the request log has it.
 	e.Use(khttp.CorrelationID())
 	e.Use(khttp.RequestLogger())
 	e.Use(middleware.Recover())
+	e.Use(middleware.BodyLimit(1 << 20))
 
 	e.HTTPErrorHandler = khttp.HTTPErrorHandler
 
@@ -66,7 +70,7 @@ func NewHttpRouter(p RouterParams) {
 	v1g := e.Group("/api/v1")
 	publicGroup := v1g.Group("")
 	jwtMiddleware := echojwt.WithConfig(echojwt.Config{
-		SigningKey: []byte(p.Cfg.JWT.Secret),
+		SigningKey: token.Key(p.Cfg.JWT.Secret, token.Access),
 		//TokenLookup: "header:x-auth-token",
 	})
 	protectedGroup := v1g.Group("", jwtMiddleware, khttp.ContextSetterMiddleware())

@@ -11,6 +11,8 @@ func setRequired(t *testing.T) {
 	for _, k := range []string{"AQUA_DB_USERNAME", "AQUA_DB_PASSWORD", "AQUA_DB_NAME", "AQUA_JWT_SECRET"} {
 		t.Setenv(k, "x")
 	}
+	t.Setenv("AQUA_MAIL_TRANSPORT", "console")
+	t.Setenv("AQUA_ENVIRONMENT", "local")
 }
 
 func TestMissingSettingsAreNamedWithoutValues(t *testing.T) {
@@ -50,5 +52,30 @@ func TestDSNSurvivesAnyPassword(t *testing.T) {
 	}
 	if got.Password != want || got.Host != "h" || got.Database != "d" {
 		t.Errorf("read back %q %q %q", got.Password, got.Host, got.Database)
+	}
+}
+
+func TestMailSettingsMustFit(t *testing.T) {
+	for name, tc := range map[string]struct {
+		env  map[string]string
+		want string // empty: accepted
+	}{
+		"console locally":       {nil, ""},
+		"console anywhere else": {map[string]string{"AQUA_ENVIRONMENT": "production"}, "console works only"},
+		"unknown transport":     {map[string]string{"AQUA_MAIL_TRANSPORT": "pigeon"}, "must be brevo, smtp or console"},
+		"brevo without key":     {map[string]string{"AQUA_MAIL_TRANSPORT": "brevo", "AQUA_MAIL_FROM": "a@x.dev"}, "AQUA_BREVO_API_KEY"},
+		"smtp without host":     {map[string]string{"AQUA_MAIL_TRANSPORT": "smtp", "AQUA_MAIL_FROM": "a@x.dev"}, "AQUA_SMTP_HOST"},
+		"zero limit":            {map[string]string{"AQUA_AUTH_RATE_LIMIT": "0"}, "AQUA_AUTH_RATE_LIMIT"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			setRequired(t)
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			_, err := NewConfig()
+			if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Errorf("got %v, want %q", err, tc.want)
+			}
+		})
 	}
 }

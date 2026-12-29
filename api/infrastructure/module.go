@@ -9,6 +9,7 @@ import (
 	goredis "github.com/redis/go-redis/v9"
 	"github.com/valvosdev/aqua-eq8/api/infrastructure/config"
 	"github.com/valvosdev/aqua-eq8/api/infrastructure/db"
+	"github.com/valvosdev/aqua-eq8/api/infrastructure/http"
 	"github.com/valvosdev/aqua-eq8/api/infrastructure/logging"
 	"github.com/valvosdev/aqua-eq8/api/infrastructure/redis"
 	"go.uber.org/fx"
@@ -38,5 +39,7 @@ var Module = fx.Module("infrastructure",
 			lc.Append(fx.Hook{OnStop: func(context.Context) error { return client.Close() }})
 			return client
 		},
+
+		fx.Annotate(redis.NewCounter, fx.As(new(http.HitCounter))),
 	),
 )

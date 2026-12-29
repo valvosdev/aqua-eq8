@@ -47,6 +47,8 @@ func testConfig(t *testing.T) *config.Config {
 	for _, k := range []string{"AQUA_DB_USERNAME", "AQUA_DB_PASSWORD", "AQUA_DB_NAME", "AQUA_JWT_SECRET"} {
 		t.Setenv(k, "test")
 	}
+	t.Setenv("AQUA_MAIL_TRANSPORT", "console")
+	t.Setenv("AQUA_ENVIRONMENT", "local")
 	cfg, err := config.NewConfig()
 	if err != nil {
 		t.Fatal(err)

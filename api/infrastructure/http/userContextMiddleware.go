@@ -30,9 +30,9 @@ func ContextSetterMiddleware() echo.MiddlewareFunc {
 
 			// 3. Populate your domain Metadata struct cleanly using pure type-safe data
 			meta := UserMetadata{
-				UserID:   claims.UserID,
-				TenantID: claims.TenantID,
-				Roles:    claims.Roles,
+				UserID:    claims.UserID,
+				AccountID: claims.AccountID,
+				Roles:     claims.Roles,
 				Extra: map[string]any{
 					"name": claims.Name,
 				},

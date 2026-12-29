@@ -65,7 +65,7 @@ Out:
 | 400 | `invalid_code` | Wrong or expired code |
 | 400 | `code_attempts_exceeded` | 5 wrong tries; ask for a new code |
 | 401 | `invalid_verification_token` | Expired, or replaced by a newer sign-up |
-| 409 | `email_taken` | The email belongs to a verified user |
+| 409 | `email_taken` | The email belongs to a verified user. Verify and resend answer it too once the sign-up is confirmed |
 | 429 | `too_many_codes` | 5 codes in an hour; includes `retry_after_seconds` |
 
 ## Screens
@@ -79,6 +79,7 @@ Out:
 - `users`: create the table with `name`, `email`, `password_hash`, `status`, `email_verified_at`.
 - `users`, code columns: `code_hash`, `code_purpose`, `code_expires_at`, `code_attempts`, `code_sends`, `code_sends_window_start`.
 - `accounts` and `account_members`: create both.
+- `refresh_tokens`: create, because confirming signs the user in. Refreshing and ending sessions is US-02.
 
 Confirming updates the user and creates the account and its owner in one transaction.
 
@@ -87,20 +88,21 @@ Confirming updates the user and creates the account and its owner in one transac
 - The `verification_token` is signed, lasts 24 hours, and carries a fingerprint of the password hash. Without it, a stranger could
   sign up with your email and their password, and your code would then activate **their** password.
 - The code is stored as an HMAC with a server secret, never as text, and is never logged.
+- The email doesn't greet by name: anyone can type any name and address, and we would deliver their text to a stranger.
 - The unique index on lower-case email decides a race between two sign-ups.
 
 ## Tasks
 
 API
 
-- [ ] Migration for `users`, `accounts`, `account_members`
-- [ ] Change the `User` entity to `name` and remove `TenantID` and `Role`
-- [ ] Email and password rules, code creation and checking, send limits
-- [ ] `Mailer` interface with three versions chosen by `AQUA_MAIL_TRANSPORT`: Brevo, SMTP, and console for local use
-- [ ] The code email as text and HTML, kept in this repo and not as a Brevo template
-- [ ] Register, verify and resend endpoints
-- [ ] Per-IP rate limit on `/auth/*`
-- [ ] Unit tests with an injected clock; database tests for the transaction and the unique email
+- [x] Migration for `users`, `accounts`, `account_members`
+- [x] Change the `User` entity to `name` and remove `TenantID` and `Role`
+- [x] Email and password rules, code creation and checking, send limits
+- [x] `Mailer` interface with three versions chosen by `AQUA_MAIL_TRANSPORT`: Brevo, SMTP, and console for local use
+- [x] The code email as text and HTML, kept in this repo and not as a Brevo template
+- [x] Register, verify and resend endpoints
+- [x] Per-IP rate limit on `/auth/*`
+- [x] Unit tests with an injected clock; database tests for the transaction and the unique email
 
 Shared client
 

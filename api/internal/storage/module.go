@@ -1,8 +1,8 @@
 package storage
 
 import (
-	"github.com/valvosdev/aqua-eq8/api/internal/domain/user"
 	"github.com/valvosdev/aqua-eq8/api/internal/storage/postgres"
+	"github.com/valvosdev/aqua-eq8/api/internal/usecases/authentication"
 	"go.uber.org/fx"
 	"gorm.io/gorm"
 )
@@ -10,7 +10,7 @@ import (
 var Module = fx.Module(
 	"storage",
 	fx.Provide(
-		As(postgres.NewRepository[user.User]),
+		fx.Annotate(postgres.NewAuthenticationStore, fx.As(new(authentication.Store))),
 	),
 )
 

@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"github.com/valvosdev/aqua-eq8/api/internal/mailer"
 	"github.com/valvosdev/aqua-eq8/api/internal/usecases/authentication"
 	"go.uber.org/fx"
 )
@@ -9,6 +10,7 @@ import (
 var Module = fx.Module("usecases",
 
 	fx.Provide(
-		authentication.NewAuthenticationService,
+		mailer.New,
+		fx.Annotate(authentication.NewAuthenticationService, fx.As(new(authentication.AuthService))),
 	),
 )

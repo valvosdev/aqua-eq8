@@ -15,7 +15,7 @@ Water runs when the wrong person gets in, so the device side matters as much as 
 | Code | 6 random digits, 10 minutes, one use | `AQUA_AUTH_CODE_TTL` |
 | Wrong tries per code | 5, then that code is void | `AQUA_AUTH_MAX_CODE_ATTEMPTS` |
 | Codes sent | 5 per hour per user | `AQUA_AUTH_MAX_CODE_SENDS` |
-| Access token | 15 minutes | `AQUA_JWT_TOKEN_EXPIRY` 🟢, default changes from 24 h |
+| Access token | 15 minutes | `AQUA_JWT_TOKEN_EXPIRY` |
 | Refresh token | 30 days, replaced on every use | `AQUA_JWT_REFRESH_TOKEN_EXPIRY` |
 | Requests per IP on `/auth/*` | 20 per minute | `AQUA_AUTH_RATE_LIMIT` |
 
@@ -23,8 +23,10 @@ Water runs when the wrong person gets in, so the device side matters as much as 
   can be reversed by trying them all.
 - **A reused refresh token ends that whole session.** It means a copy exists.
 - **A password reset ends every session.** Access tokens issued before `sessions_revoked_at` are refused.
-- **Access, refresh, verification and reset tokens are signed with different secrets** and carry their purpose, so one can't pass
-  for another.
+- **Access, verification and reset tokens are signed with different keys**, so one can't pass for another. All keys are derived from
+  the one `AQUA_JWT_SECRET`. Refresh tokens are random values.
+- **The per-IP limit counts the caller's own address.** Behind a proxy, list it in `AQUA_TRUSTED_PROXIES`; otherwise everyone shares
+  one limit. `X-Forwarded-For` from anyone else is ignored. While Redis is down there is no limit.
 
 ### Does an account exist?
 

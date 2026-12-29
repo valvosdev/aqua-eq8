@@ -3,6 +3,8 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,6 +17,8 @@ type (
 		HTTP    http
 		Log     log
 		JWT     jwt
+		Auth    auth
+		Mail    mail
 		Db      Database
 		Redis   redis
 		MQTT    mqtt
@@ -25,12 +29,16 @@ type (
 	app struct {
 		Name    string `env:"AQUA_APP_NAME" envDefault:"aqua-eq8-api"`
 		Version string `env:"AQUA_APP_VERSION" envDefault:"v1.0.0"`
+		// Environment is "local" on a developer's machine. Anything else is treated as a real installation.
+		Environment string `env:"AQUA_ENVIRONMENT" envDefault:"production"`
 	}
 
 	http struct {
 		Port string `env:"AQUA_API_HTTP_PORT" envDefault:":4020"`
 		// ShutdownTimeout is how long requests in progress may take to finish when the API stops.
 		ShutdownTimeout time.Duration `env:"AQUA_API_SHUTDOWN_TIMEOUT" envDefault:"10s"`
+		// TrustedProxies are the networks whose X-Forwarded-For is believed. Empty: the caller's own address counts.
+		TrustedProxies []netip.Prefix `env:"AQUA_TRUSTED_PROXIES"`
 	}
 
 	log struct {
@@ -39,7 +47,34 @@ type (
 
 	jwt struct {
 		Secret      string        `env:"AQUA_JWT_SECRET,required,notEmpty"`
-		TokenExpiry time.Duration `env:"AQUA_JWT_TOKEN_EXPIRY" envDefault:"24h"`
+		TokenExpiry time.Duration `env:"AQUA_JWT_TOKEN_EXPIRY" envDefault:"15m"`
+		// RefreshTokenExpiry is how long a sign-in lasts without being used.
+		RefreshTokenExpiry time.Duration `env:"AQUA_JWT_REFRESH_TOKEN_EXPIRY" envDefault:"720h"`
+	}
+
+	auth struct {
+		CodeTTL         time.Duration `env:"AQUA_AUTH_CODE_TTL" envDefault:"10m"`
+		MaxCodeAttempts int           `env:"AQUA_AUTH_MAX_CODE_ATTEMPTS" envDefault:"5"`
+		// MaxCodeSends is per user and hour.
+		MaxCodeSends int `env:"AQUA_AUTH_MAX_CODE_SENDS" envDefault:"5"`
+		// RateLimit is requests to /auth/* per minute from one address.
+		RateLimit int `env:"AQUA_AUTH_RATE_LIMIT" envDefault:"20"`
+	}
+
+	mail struct {
+		Transport string `env:"AQUA_MAIL_TRANSPORT,required,notEmpty"` // brevo, smtp or console
+		From      string `env:"AQUA_MAIL_FROM"`
+		FromName  string `env:"AQUA_MAIL_FROM_NAME" envDefault:"Aqua:eq8"`
+		ReplyTo   string `env:"AQUA_MAIL_REPLY_TO"`
+
+		BrevoURL    string `env:"AQUA_BREVO_URL" envDefault:"https://api.brevo.com/v3"`
+		BrevoAPIKey string `env:"AQUA_BREVO_API_KEY"`
+
+		SMTPHost     string `env:"AQUA_SMTP_HOST"`
+		SMTPPort     int    `env:"AQUA_SMTP_PORT" envDefault:"587"`
+		SMTPUsername string `env:"AQUA_SMTP_USERNAME"`
+		SMTPPassword string `env:"AQUA_SMTP_PASSWORD"`
+		SMTPTLS      string `env:"AQUA_SMTP_TLS" envDefault:"starttls"` // starttls, tls or none
 	}
 
 	// Database is exported because cmd/migration needs it and nothing else.
@@ -80,6 +115,9 @@ func NewConfig() (*Config, error) {
 	if err := env.Parse(cfg); err != nil {
 		return nil, describe(err)
 	}
+	if problems := cfg.problems(); len(problems) > 0 {
+		return nil, fmt.Errorf("configuration: %s", strings.Join(problems, "; "))
+	}
 	return cfg, nil
 }
 
@@ -90,6 +128,50 @@ func NewDatabase() (*Database, error) {
 		return nil, describe(err)
 	}
 	return cfg, nil
+}
+
+// IsLocal says that the API runs on a developer's machine.
+func (c *Config) IsLocal() bool { return c.App.Environment == "local" }
+
+// problems finds settings that are readable but don't work together. It names them and never their values.
+func (c *Config) problems() (out []string) {
+	need := func(name, value string) {
+		if value == "" {
+			out = append(out, name+" is needed for this AQUA_MAIL_TRANSPORT")
+		}
+	}
+	switch c.Mail.Transport {
+	case "brevo":
+		need("AQUA_MAIL_FROM", c.Mail.From)
+		need("AQUA_BREVO_API_KEY", c.Mail.BrevoAPIKey)
+	case "smtp":
+		need("AQUA_MAIL_FROM", c.Mail.From)
+		need("AQUA_SMTP_HOST", c.Mail.SMTPHost)
+		if !slices.Contains([]string{"starttls", "tls", "none"}, c.Mail.SMTPTLS) {
+			out = append(out, "AQUA_SMTP_TLS must be starttls, tls or none")
+		}
+	case "console":
+		// Anyone can sign up, so codes in the log would confirm addresses nobody proved to own.
+		if !c.IsLocal() {
+			out = append(out, "AQUA_MAIL_TRANSPORT=console works only with AQUA_ENVIRONMENT=local while anyone can sign up")
+		}
+	default:
+		out = append(out, "AQUA_MAIL_TRANSPORT must be brevo, smtp or console")
+	}
+	for name, ok := range map[string]bool{
+		"AQUA_JWT_TOKEN_EXPIRY":         c.JWT.TokenExpiry > 0,
+		"AQUA_JWT_REFRESH_TOKEN_EXPIRY": c.JWT.RefreshTokenExpiry > 0,
+		"AQUA_AUTH_CODE_TTL":            c.Auth.CodeTTL > 0,
+		"AQUA_AUTH_MAX_CODE_ATTEMPTS":   c.Auth.MaxCodeAttempts > 0,
+		"AQUA_AUTH_MAX_CODE_SENDS":      c.Auth.MaxCodeSends > 0,
+		"AQUA_AUTH_RATE_LIMIT":          c.Auth.RateLimit > 0,
+	} {
+		if !ok {
+			out = append(out, name+" must be more than zero")
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // DSN is the libpq connection string. Values are quoted, so a password may hold any character.

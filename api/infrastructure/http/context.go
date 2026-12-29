@@ -14,8 +14,8 @@ type UserMetadata struct {
 	UserID uuid.UUID
 	Roles  []string
 
-	TenantID uuid.UUID //tentantID
-	Extra    map[string]any
+	AccountID uuid.UUID
+	Extra     map[string]any
 }
 
 func ContextWithUserMetadata(ctx context.Context, user UserMetadata) context.Context {

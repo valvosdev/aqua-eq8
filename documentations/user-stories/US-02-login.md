@@ -81,7 +81,7 @@ With `X-Client: web`, `refresh_token` is left out of the body and set as an `Htt
 ## Data
 
 - `users`: add `failed_login_count`, `locked_until`, `sessions_revoked_at`, `last_login_at`.
-- `refresh_tokens`: create with `user_id`, `family_id`, `token_hash`, `expires_at`, `used_at`, `revoked_at`.
+- `refresh_tokens`: created by US-01 with `user_id`, `family_id`, `token_hash`, `expires_at`, `used_at`, `revoked_at`.
 
 A lock is separate from `status`. `BLOCKED` stays an administrator's decision.
 
@@ -98,7 +98,7 @@ A lock is separate from `status`. `BLOCKED` stays an administrator's decision.
 API
 
 - [ ] Fix token expiry in `authentication.go`; default to 15 minutes
-- [ ] Migration for the lock columns and `refresh_tokens`
+- [ ] Migration for the lock columns
 - [ ] Lock logic with its settings: 5 failures, 15 minutes
 - [ ] Login, refresh with replacement and reuse detection, logout, `GET /me`
 - [ ] Refuse access tokens issued before `sessions_revoked_at`
