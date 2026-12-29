@@ -59,3 +59,7 @@ fp-info-cache
 
 # Local project settings
 *.kicad_prl
+
+# Claude Code, local only
+.claude/
+__pycache__/

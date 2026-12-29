@@ -1,0 +1,82 @@
+# Mobile and web architecture
+
+Legend: 🟢 exists today · 🟣 new, to be built. Everything on this page is 🟣.
+
+## Stack
+
+| | Mobile | Web |
+| --- | --- | --- |
+| Framework | Expo, React Native, TypeScript | React, Vite, TypeScript |
+| Navigation | Expo Router | React Router |
+| Server data | TanStack Query | TanStack Query |
+| Live updates | `react-native-sse` | `fetch` reading the stream, because the browser's `EventSource` can't send the access token as a header |
+| Refresh token kept in | `expo-secure-store` | `HttpOnly` cookie, invisible to scripts |
+| Access token kept in | Memory | Memory |
+| Tests | Jest, Testing Library | Vitest, Testing Library |
+
+## Folders
+
+```
+mobile/                 Expo app
+web/                    Vite app
+packages/client/        shared TypeScript, no UI
+├── api/                typed calls and error codes
+├── session/            sign-in state, token refresh
+├── realtime/           stream events, reconnect rules
+├── dashboard/          DashboardSource, mock and API versions
+└── validation/         email, password and code rules
+```
+
+npm workspaces tie them together. **Screens are not shared**: a phone and a desktop need different layouts. Rules, types and calls
+are shared, so the two apps can't disagree about them.
+
+## Screens
+
+| Screen | Mobile | Web | Story |
+| --- | --- | --- | --- |
+| Sign up, confirm email | Yes | Yes | US-01 |
+| Sign in | Yes | Yes | US-02 |
+| Forgot password | Yes | Yes | US-03 |
+| Dashboard | Yes | Yes | US-04 (mocked) |
+| Add a device over BLE | Yes | No | Later |
+| Schedules | Yes | Yes | Later |
+| Management functions | No | Yes | Later, to be specified |
+
+## Session
+
+1. Signing in returns an access token (15 minutes) and a refresh token (30 days, replaced on every use).
+2. Before expiry, or on a 401, the client refreshes **once**. Requests arriving meanwhile wait for that same refresh.
+3. If the refresh is refused, the client clears everything and shows sign-in, with a short explanation.
+4. Signing out ends the session on the server and clears the device.
+
+The web app sends `X-Client: web` on sign-in, verify, reset, refresh and logout. The API then sets the refresh token as an
+`HttpOnly; Secure; SameSite=Strict` cookie limited to `/api/v1/auth`, and leaves it out of the body. This needs the web app and the
+API on the same domain, such as `app.valvos.dev` and `api.valvos.dev`.
+
+The web app reads the API address when it starts, not when it is built, so self-hosters can use the published image. The mobile app
+uses `api.valvos.dev`; choosing another server is open question O8 in [System architecture](system-architecture.md#open-questions).
+
+
+## Live data
+
+- Open the stream when signed in and in the foreground. Close it in the background.
+- Each connection starts with a `snapshot`, which replaces what the client holds. There is no gap to repair.
+- No ping for 60 s means the stream is dead. Reconnect after 1, 2, 4 … up to 30 s, with some randomness.
+- While disconnected, show the last known state **as old**: greyed, with "Last updated 3 min ago".
+
+## Controlling a valve
+
+The usual "show success at once" trick is wrong here: a screen that says "off" while water runs is a flood.
+
+- A tap shows **starting** or **stopping** until the device answers.
+- Only a device message sets **on** or **off**.
+- Starting always has a duration. The default is 10 minutes.
+- **Stop all** is always visible and asks for no confirmation.
+- If the device is offline, controls are disabled and say why.
+
+## Every screen
+
+- Loading, empty, error and offline states are designed, not left over.
+- State is never shown by colour alone.
+- Touch targets are at least 44 pt. The web app works from 375 px up, and fully by keyboard.
+- Text lives in translation files from the first screen.
