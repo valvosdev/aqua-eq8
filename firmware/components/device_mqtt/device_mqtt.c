@@ -2,6 +2,9 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdbool.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
 #include "esp_log.h"
 #include "mqtt_client.h"
 #include "esp_sntp.h"
@@ -29,6 +32,44 @@ static zone_controller_handle_t s_attached_zones = NULL;
 // Runtime calculated matching topics
 static char *s_topic_zone_set = NULL;
 static char *s_topic_master_set = NULL;
+static char *s_topic_state = NULL;
+
+// Events wait here for their own task. They are reported while the zone lock is held, and the MQTT client keeps its own
+// lock while it handles a command that needs the zone lock. Publishing directly could therefore block both for good.
+typedef struct
+{
+    char event[16];
+    uint8_t channel;
+} state_event_t;
+static QueueHandle_t s_state_events = NULL;
+
+static void state_publisher_task(void *arg)
+{
+    state_event_t next;
+    char payload[64];
+    while (1)
+    {
+        xQueueReceive(s_state_events, &next, portMAX_DELAY);
+        snprintf(payload, sizeof(payload), "{\"event\":\"%s\",\"channel\":%d}", next.event, next.channel);
+        if (esp_mqtt_client_publish(s_mqtt_client, s_topic_state, payload, 0, 1, 0) < 0)
+            ESP_LOGE(TAG, "Event not sent: %s", payload);
+    }
+}
+
+// The whole payload, not just its beginning. An empty one is never a match.
+static bool payload_is(const char *payload, int payload_len, const char *word)
+{
+    return payload_len == (int)strlen(word) && memcmp(payload, word, payload_len) == 0;
+}
+
+// Reads "<digit>/<action>". Returns the digit, or -1 for anything else.
+static int parse_target(const char *rest, const char **action)
+{
+    if (rest[0] < '0' || rest[0] > '9' || rest[1] != '/')
+        return -1;
+    *action = rest + 2;
+    return rest[0] - '0';
+}
 
 /**
  * @brief Evaluates an incoming MQTT payload and executes tasks on the zone hardware layer
@@ -66,22 +107,23 @@ static void dispatch_incoming_message(const char *topic, int topic_len, const ch
     // --------------------------------------------------------------------
     if (strncmp(topic_buf, zone_prefix, strlen(zone_prefix)) == 0)
     {
-        int zone_num = atoi(topic_buf + strlen(zone_prefix));
+        const char *action = "";
+        int zone_num = parse_target(topic_buf + strlen(zone_prefix), &action);
+        bool on = payload_is(payload, payload_len, "1") || payload_is(payload, payload_len, "ON");
+        bool off = payload_is(payload, payload_len, "0") || payload_is(payload, payload_len, "OFF");
 
-        bool requested_state = false;
-        if (strncmp(payload, "1", payload_len) == 0 || strncmp(payload, "ON", payload_len) == 0)
+        if (zone_num < 1 || zone_num > TOTAL_ZONES || strcmp(action, "set") != 0)
         {
-            requested_state = true;
+            ESP_LOGE(TAG, "Ignored: no such zone command: %s", topic_buf);
         }
-
-        if (zone_num >= 1 && zone_num <= TOTAL_ZONES)
+        else if (!on && !off)
         {
-            ESP_LOGI(TAG, "Zone Control -> Slot %d updated to target state: %d", zone_num, requested_state);
-            zone_controller_set_zone(s_attached_zones, zone_num, requested_state);
+            ESP_LOGE(TAG, "Ignored: zone %d got %d bytes that are neither 1, ON, 0 nor OFF.", zone_num, payload_len);
         }
         else
         {
-            ESP_LOGE(TAG, "Target hardware zone index is out-of-bounds: %d", zone_num);
+            ESP_LOGI(TAG, "Zone Control -> Slot %d updated to target state: %d", zone_num, on);
+            zone_controller_set_zone(s_attached_zones, zone_num, on);
         }
     }
     // --------------------------------------------------------------------
@@ -89,11 +131,8 @@ static void dispatch_incoming_message(const char *topic, int topic_len, const ch
     // --------------------------------------------------------------------
     else if (s_topic_master_set && strcmp(topic_buf, s_topic_master_set) == 0)
     {
-        char val_buf[16] = {0};
-        int slice_len = (payload_len < sizeof(val_buf) - 1) ? payload_len : sizeof(val_buf) - 1;
-        memcpy(val_buf, payload, slice_len);
-
-        int target_master = atoi(val_buf);
+        // One digit. An empty payload must not remove the master.
+        int target_master = payload_len == 1 ? payload[0] - '0' : -1;
         if (target_master >= 0 && target_master <= TOTAL_ZONES)
         {
             ESP_LOGW(TAG, "System Overwrite -> Relocating master bus parameters to channel: %d", target_master);
@@ -102,36 +141,44 @@ static void dispatch_incoming_message(const char *topic, int topic_len, const ch
             conf.master_ch = target_master;
             device_config_save_to_nvs(&conf);
         }
+        else
+        {
+            ESP_LOGE(TAG, "Ignored: the master must be 0 to %d.", TOTAL_ZONES);
+        }
     }
     // --------------------------------------------------------------------
     // PATH 3: Scheduling Engine Array Sub-Routing (".../schedule/<index>/<action>")
     // --------------------------------------------------------------------
     else if (strncmp(topic_buf, sched_prefix, strlen(sched_prefix)) == 0)
     {
-        int sched_index = atoi(topic_buf + strlen(sched_prefix));
+        const char *action = "";
+        int sched_index = parse_target(topic_buf + strlen(sched_prefix), &action);
 
-        if (sched_index >= 0 && sched_index < 4)
+        if (sched_index >= 0 && sched_index < MAX_SCHEDULES)
         {
-            const char *action_suffix = topic_buf + strlen(sched_prefix);
-            while (*action_suffix != '/' && *action_suffix != '\0')
-            {
-                action_suffix++; // Advance index position marker offsets
-            }
-
-            if (strcmp(action_suffix, "/set") == 0)
+            if (strcmp(action, "set") == 0)
             {
                 ESP_LOGI(TAG, "Schedule Update -> Profile slot index: %d", sched_index);
                 device_schedule_update_from_json(sched_index, payload, payload_len);
             }
-            else if (strcmp(action_suffix, "/start") == 0)
+            else if (strcmp(action, "start") == 0)
             {
                 ESP_LOGW(TAG, "Schedule Trigger -> Initialising execution timeline matrix on slot: %d", sched_index);
                 device_schedule_start_by_index(sched_index);
             }
+            else if (strcmp(action, "stop") == 0)
+            {
+                esp_err_t err = device_schedule_stop_by_index(sched_index);
+                ESP_LOGW(TAG, "Schedule Stop -> slot %d: %s", sched_index, err == ESP_OK ? "stopping" : "it isn't running");
+            }
+            else
+            {
+                ESP_LOGE(TAG, "Ignored: no such schedule command: %s", topic_buf);
+            }
         }
         else
         {
-            ESP_LOGE(TAG, "Incoming instruction targeted an invalid schedule profile index: %d", sched_index);
+            ESP_LOGE(TAG, "Ignored: schedules are 0 to %d: %s", MAX_SCHEDULES - 1, topic_buf);
         }
     }
 
@@ -185,6 +232,21 @@ static void on_mqtt_event(void *handler_args, esp_event_base_t base, int32_t eve
     }
 }
 
+// After a failed start.
+static void remove_client(void)
+{
+    esp_mqtt_client_destroy(s_mqtt_client);
+    s_mqtt_client = NULL;
+    s_attached_zones = NULL;
+
+    free(s_topic_zone_set);
+    s_topic_zone_set = NULL;
+    free(s_topic_master_set);
+    s_topic_master_set = NULL;
+    free(s_topic_state);
+    s_topic_state = NULL;
+}
+
 esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controller_handle_t zone_engine)
 {
     if (!config || !zone_engine) return ESP_ERR_INVALID_ARG;
@@ -195,6 +257,7 @@ esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controll
     // Allocate dynamic topics matching loaded profile values
     asprintf(&s_topic_zone_set, "tenant/%s/device/%s/zone/+/set", config->tenant_id, config->device_id);
     asprintf(&s_topic_master_set, "tenant/%s/device/%s/master/set", config->tenant_id, config->device_id);
+    asprintf(&s_topic_state, "tenant/%s/device/%s/state", config->tenant_id, config->device_id);
 
     // FIX: Dynamically generate a clear, human-readable Client ID for Kubernetes logging
     char dynamic_client_id[128];
@@ -231,6 +294,7 @@ esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controll
     if (!s_mqtt_client) {
         free(s_topic_zone_set); s_topic_zone_set = NULL;
         free(s_topic_master_set); s_topic_master_set = NULL;
+        free(s_topic_state); s_topic_state = NULL;
         return ESP_ERR_NO_MEM;
     }
 
@@ -239,43 +303,36 @@ esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controll
     ESP_LOGI(TAG, "Booting MQTT engine using Client ID: %s", dynamic_client_id);
     esp_err_t err = esp_mqtt_client_start(s_mqtt_client);
     if (err != ESP_OK)
-        device_mqtt_stop(); // so that a later start isn't refused as "already running"
-    return err;
-}
+    {
+        remove_client(); // so that a later start isn't refused as "already running"
+        return err;
+    }
 
-esp_err_t device_mqtt_stop(void)
-{
-    if (!s_mqtt_client)
-        return ESP_ERR_INVALID_STATE;
-
-    esp_mqtt_client_stop(s_mqtt_client);
-    esp_mqtt_client_destroy(s_mqtt_client);
-    s_mqtt_client = NULL;
-    s_attached_zones = NULL;
-
-    free(s_topic_zone_set);
-    s_topic_zone_set = NULL;
-    free(s_topic_master_set);
-    s_topic_master_set = NULL;
-
+    // Last, so that the task never sees a client that is being removed again.
+    QueueHandle_t events = xQueueCreate(32, sizeof(state_event_t));
+    if (events)
+    {
+        s_state_events = events;
+        if (xTaskCreate(state_publisher_task, "mqtt_events", 4096, NULL, 4, NULL) == pdPASS)
+            return ESP_OK;
+        s_state_events = NULL;
+        vQueueDelete(events);
+    }
+    ESP_LOGE(TAG, "Not enough memory to report events. Commands still work.");
     return ESP_OK;
 }
 
 esp_err_t device_mqtt_publish_status(const char *event_type, uint8_t channel_num)
 {
-    if (!s_mqtt_client)
+    if (!s_state_events)
         return ESP_ERR_INVALID_STATE;
 
-    device_runtime_config_t conf;
-    if (device_config_load_from_nvs(&conf) != ESP_OK)
-        return ESP_FAIL;
-
-    char state_topic[192];
-    snprintf(state_topic, sizeof(state_topic), "tenant/%s/device/%s/state", conf.tenant_id, conf.device_id);
-
-    char payload[128];
-    snprintf(payload, sizeof(payload), "{\"event\":\"%s\",\"channel\":%d}", event_type, channel_num);
-
-    int msg_id = esp_mqtt_client_publish(s_mqtt_client, state_topic, payload, 0, 1, 0);
-    return (msg_id >= 0) ? ESP_OK : ESP_FAIL;
+    state_event_t event = {.channel = channel_num};
+    strlcpy(event.event, event_type, sizeof(event.event));
+    if (xQueueSend(s_state_events, &event, 0) != pdTRUE)
+    {
+        ESP_LOGE(TAG, "Too many events waiting. Dropped: %s %d", event_type, channel_num);
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
 }

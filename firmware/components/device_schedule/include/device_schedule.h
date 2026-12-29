@@ -45,9 +45,16 @@ esp_err_t device_schedule_init(zone_controller_handle_t zone_engine);
 esp_err_t device_schedule_start_by_index(uint8_t index);
 
 /**
- * @brief Stops any currently running background schedule sequence instantly.
+ * @brief Stops the running schedule, if there is one, and closes every zone.
+ * @note Returns at once; the zones close a moment later.
  */
 void device_schedule_stop_current(void);
+
+/**
+ * @brief The same, but only if this schedule is the one running.
+ * @return ESP_ERR_INVALID_STATE if it isn't
+ */
+esp_err_t device_schedule_stop_by_index(uint8_t index);
 
 /**
  * @brief Safely parses a JSON packet string modifying a specific schedule array slot.

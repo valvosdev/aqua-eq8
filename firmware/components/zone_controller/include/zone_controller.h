@@ -13,6 +13,11 @@ extern "C" {
 
 #define TOTAL_ZONES 8
 
+// No zone stays open longer than this, whoever opened it. Opening it again starts a new period.
+#ifndef ZONE_MAX_RUN_SEC
+#define ZONE_MAX_RUN_SEC (2 * 60 * 60)
+#endif
+
 typedef void (*zone_event_cb_t)(uint8_t zone_idx, void *user_ctx);
 
 typedef struct {

@@ -17,7 +17,8 @@ static zone_controller_handle_t attached_engine = NULL;
 static schedule_storage_t system_schedules;
 static SemaphoreHandle_t sched_mutex = NULL;
 static TaskHandle_t execution_task_handle = NULL;
-static bool sequence_running = false;
+static bool sequence_running = false; // from the request to start until the zones are closed
+static uint8_t running_index = 0;
 
 
 // Loads values from NVS or applies factory defaults if empty
@@ -55,23 +56,31 @@ static void load_schedules_from_nvs_or_default(void)
     }
 }
 
+// Waits, but not beyond a request to stop. Returns true if there was one.
+static bool stopped_while_waiting(uint32_t seconds)
+{
+    return ulTaskNotifyTake(pdTRUE, (TickType_t)seconds * configTICK_RATE_HZ) > 0;
+}
+
 // Background worker managing sequential countdown timers
 static void sequence_runner_task(void *pvParameters)
 {
     uint8_t index = (uint8_t)(uintptr_t)pvParameters;
     schedule_profile_t active_profile;
+    bool stopped = false;
 
     xSemaphoreTake(sched_mutex, portMAX_DELAY);
     memcpy(&active_profile, &system_schedules.profiles[index], sizeof(schedule_profile_t));
-    sequence_running = true;
     xSemaphoreGive(sched_mutex);
 
     ESP_LOGW(TAG, "EXECUTING SCHEDULE SEQUENCE: [%s]", active_profile.name);
 
-    for (int i = 0; i < active_profile.total_steps; i++)
+    for (int i = 0; i < active_profile.total_steps && !stopped; i++)
     {
         uint8_t current_zone = active_profile.steps[i].zone_num;
         uint32_t active_run = active_profile.steps[i].runtime_seconds;
+        if (active_run > ZONE_MAX_RUN_SEC)
+            active_run = ZONE_MAX_RUN_SEC; // the zone would close by then anyway
 
         ESP_LOGI(TAG, "Step %d/%d -> Activating Zone %d for %lu seconds", i + 1, active_profile.total_steps, current_zone, active_run);
 
@@ -79,23 +88,57 @@ static void sequence_runner_task(void *pvParameters)
         zone_controller_set_zone(attached_engine, current_zone, true);
 
         // Count down the target watering runtime
-        vTaskDelay(pdMS_TO_TICKS(active_run * 1000));
+        stopped = stopped_while_waiting(active_run);
 
         // Close the target valve relay cleanly
         zone_controller_set_zone(attached_engine, current_zone, false);
 
         // If this isn't the last channel, run the soak/rest interval gap delay
-        if (i < (active_profile.total_steps - 1) && active_profile.interval_between_sec > 0)
+        if (!stopped && i < (active_profile.total_steps - 1) && active_profile.interval_between_sec > 0)
         {
             ESP_LOGW(TAG, "Soak Interval active. Waiting out %lu second inter-channel buffer window...", active_profile.interval_between_sec);
-            vTaskDelay(pdMS_TO_TICKS(active_profile.interval_between_sec * 1000));
+            stopped = stopped_while_waiting(active_profile.interval_between_sec);
         }
     }
 
-    ESP_LOGI(TAG, "Schedule sequence completed successfully.");
+    if (stopped)
+    {
+        // Whoever stops a schedule wants no water at all, so zones opened by hand close too.
+        for (int i = 1; i <= TOTAL_ZONES; i++)
+        {
+            zone_controller_set_zone(attached_engine, i, false);
+        }
+        ESP_LOGW(TAG, "Schedule stopped on request. All zones closed.");
+    }
+    else
+    {
+        ESP_LOGI(TAG, "Schedule sequence completed successfully.");
+    }
+
+    // Under the lock, so that nobody can notify a task that is gone.
+    xSemaphoreTake(sched_mutex, portMAX_DELAY);
     sequence_running = false;
     execution_task_handle = NULL;
+    xSemaphoreGive(sched_mutex);
     vTaskDelete(NULL);
+}
+
+// Call it with the lock held.
+static esp_err_t start_sequence_locked(uint8_t index)
+{
+    if (sequence_running)
+        return ESP_ERR_INVALID_STATE;
+    if (xTaskCreate(sequence_runner_task, "seq_run", 4096, (void *)(uintptr_t)index, 5, &execution_task_handle) != pdPASS)
+    {
+        execution_task_handle = NULL;
+        ESP_LOGE(TAG, "Not enough memory to run a schedule.");
+        return ESP_ERR_NO_MEM;
+    }
+    // Here and not in the task, so that a second request right after the first is refused. The task can't finish before
+    // this, because it needs the lock.
+    sequence_running = true;
+    running_index = index;
+    return ESP_OK;
 }
 
 // Background daemon validating clock times every minute
@@ -129,7 +172,7 @@ static void time_trigger_watchdog_task(void *pvParameters)
                         if (timeinfo.tm_hour == p->start_hour && timeinfo.tm_min == p->start_minute)
                         {
                             ESP_LOGW(TAG, "Time trigger matched for profile %d! Dispatched asynchronously.", i);
-                            xTaskCreate(sequence_runner_task, "seq_run", 4096, (void *)(uintptr_t)i, 5, &execution_task_handle);
+                            start_sequence_locked(i);
                             break;
                         }
                     }
@@ -162,35 +205,36 @@ esp_err_t device_schedule_start_by_index(uint8_t index)
         return ESP_ERR_INVALID_ARG;
 
     xSemaphoreTake(sched_mutex, portMAX_DELAY);
-    if (sequence_running)
-    {
-        ESP_LOGE(TAG, "Cannot spin up schedule sequence: Another profile is active.");
-        xSemaphoreGive(sched_mutex);
-        return ESP_ERR_INVALID_STATE;
-    }
-
-    xTaskCreate(sequence_runner_task, "seq_run", 4096, (void *)(uintptr_t)index, 5, &execution_task_handle);
+    esp_err_t err = start_sequence_locked(index);
     xSemaphoreGive(sched_mutex);
-    return ESP_OK;
+    if (err == ESP_ERR_INVALID_STATE)
+        ESP_LOGE(TAG, "Cannot spin up schedule sequence: Another profile is active.");
+    return err;
+}
+
+// Only asks. The task closes its zones and ends by itself: deleting it could leave a lock taken for good, and then no
+// valve could be closed any more.
+static esp_err_t stop_sequence(int index)
+{
+    esp_err_t err = ESP_ERR_INVALID_STATE;
+    xSemaphoreTake(sched_mutex, portMAX_DELAY);
+    if (sequence_running && (index < 0 || index == running_index))
+    {
+        xTaskNotifyGive(execution_task_handle);
+        err = ESP_OK;
+    }
+    xSemaphoreGive(sched_mutex);
+    return err;
 }
 
 void device_schedule_stop_current(void)
 {
-    xSemaphoreTake(sched_mutex, portMAX_DELAY);
-    if (sequence_running && execution_task_handle != NULL)
-    {
-        vTaskDelete(execution_task_handle);
-        execution_task_handle = NULL;
-        sequence_running = false;
+    stop_sequence(-1);
+}
 
-        // Emergency clean loop shutdown: Shut off all physical water zones instantly
-        for (int i = 1; i <= 8; i++)
-        {
-            zone_controller_set_zone(attached_engine, i, false);
-        }
-        ESP_LOGE(TAG, "Emergency Sequence Override Triggered: All active valves closed.");
-    }
-    xSemaphoreGive(sched_mutex);
+esp_err_t device_schedule_stop_by_index(uint8_t index)
+{
+    return index < MAX_SCHEDULES ? stop_sequence(index) : ESP_ERR_INVALID_ARG;
 }
 
 esp_err_t device_schedule_update_from_json(uint8_t index, const char *json_str, size_t length)

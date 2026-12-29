@@ -18,12 +18,7 @@ extern "C"
     esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controller_handle_t zone_engine);
 
     /**
-     * @brief Halts network pipelines and frees messaging tracking topics from system heap memory
-     */
-    esp_err_t device_mqtt_stop(void);
-
-    /**
-     * @brief Publishes telemetry runtime execution updates out to the tenant network cluster
+     * @brief Reports a zone event. Never waits: a separate task sends it, so it can be called while holding a lock.
      */
     esp_err_t device_mqtt_publish_status(const char *event_type, uint8_t channel_num);
 

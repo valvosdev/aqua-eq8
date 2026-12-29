@@ -18,6 +18,7 @@ typedef struct
     bool is_master;
     uint32_t delay_ticks_left;  // Tracks remaining master delay time in 25Hz steps
     bool is_blinking;          
+    TickType_t opened_at;       // When is_active last became true
 } zone_state_t;
 
 struct zone_controller_ctx_t
@@ -53,6 +54,17 @@ static void update_hardware_outputs(struct zone_controller_ctx_t *ctx)
         
         ctx->flash_timer_ticks++;
 
+        // Close what has been open for too long, the master included. By the clock, not by counting these rounds.
+        for (int i = 0; i < TOTAL_ZONES; i++) {
+            if (ctx->zones[i].is_active && xTaskGetTickCount() - ctx->zones[i].opened_at >= (TickType_t)ZONE_MAX_RUN_SEC * configTICK_RATE_HZ) {
+                ESP_LOGE(TAG, "Zone %d was open for %d seconds, the maximum. Closing it.", i + 1, ZONE_MAX_RUN_SEC);
+                ctx->zones[i].is_active = false;
+                if (!ctx->zones[i].is_master && ctx->cb_off) {
+                    ctx->cb_off(i, ctx->user_ctx);
+                }
+            }
+        }
+
         // Pass 1: Handle time countdown adjustments across regular channels
         for (int i = 0; i < TOTAL_ZONES; i++) {
             if (ctx->zones[i].is_master) {
@@ -66,6 +78,7 @@ static void update_hardware_outputs(struct zone_controller_ctx_t *ctx)
                 if (ctx->zones[i].delay_ticks_left == 0) {
                     ctx->zones[i].is_blinking = false;
                     ctx->zones[i].is_active = true; // Timer finished! Turn the physical zone ON
+                    ctx->zones[i].opened_at = xTaskGetTickCount();
                     ESP_LOGI(TAG, "Master delay window closed. Regular Zone %d is now fully active.", i + 1);
                     if (ctx->cb_on) {
                         ctx->cb_on(i, ctx->user_ctx);
@@ -168,6 +181,7 @@ esp_err_t zone_controller_set_zone(zone_controller_handle_t handle, uint8_t zone
         if (ctx->zones[idx].is_master)
         {
             ctx->zones[idx].is_active = state;
+            ctx->zones[idx].opened_at = xTaskGetTickCount();
             ESP_LOGI(TAG, "Master Zone %d command tracking state changed to: %d", zone_num, state);
         }
         else
@@ -185,6 +199,7 @@ esp_err_t zone_controller_set_zone(zone_controller_handle_t handle, uint8_t zone
                 else
                 {
                     ctx->zones[idx].is_active = true;
+                    ctx->zones[idx].opened_at = xTaskGetTickCount();
                     ctx->zones[idx].is_blinking = false;
                     if (ctx->cb_on)
                         ctx->cb_on(idx, ctx->user_ctx);

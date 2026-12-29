@@ -5,6 +5,9 @@ Legend: 🟢 exists today · 🟣 new, to be built
 "Today" was read from `firmware/components/device_mqtt/device_mqtt.c`, `device_schedule.c`, `zone_controller.c` and
 `firmware/main/firmware.c` on 29 Dec 2026. If code and this page differ, the code is right: fix this page.
 
+**A device flashed before the fixes of FW-02 and FW-03 behaves differently:** an empty payload opens the zone, there is no schedule
+stop and no maximum run time. See the [findings](../findings/firmware-2026-12.md).
+
 Every topic starts with `tenant/{tenant_id}/device/{device_id}/`. Both ids are strings of up to 63 characters stored on the device.
 
 ## Connection 🟢
@@ -24,12 +27,11 @@ Every topic starts with `tenant/{tenant_id}/device/{device_id}/`. Both ids are s
 
 | Topic | Payload | Effect |
 | --- | --- | --- |
-| `zone/{1-8}/set` | `1` or `ON` → on; other text → off | Opens or closes the zone. **An empty payload also means on** ([FW-03](../findings/firmware-2026-12.md)) |
-| `master/set` | `0` to `8` | Sets the master zone; `0` means none. Saved to flash |
+| `zone/{1-8}/set` | `1` or `ON` → on; `0` or `OFF` → off | Opens or closes the zone. Anything else, also an empty payload, is ignored |
+| `master/set` | `0` to `8` | Sets the master zone; `0` means none. Saved to flash. Anything else is ignored |
 | `schedule/{0-3}/set` | JSON, below | Saves a schedule slot |
 | `schedule/{0-3}/start` | Ignored | Starts that slot; refused if one is running |
-
-There is **no stop for schedules**: `schedule/{n}/stop` is received and ignored ([FW-02](../findings/firmware-2026-12.md)).
+| `schedule/{0-3}/stop` | Ignored | Closes **every** zone and ends the schedule, if that slot is the one running |
 
 Schedule payload. Every field is optional, and a missing field keeps its value:
 
@@ -45,8 +47,8 @@ Schedule payload. Every field is optional, and a missing field keeps its value:
 }
 ```
 
-`interval` and `time` are in seconds. There are at most 8 steps, and names are cut to 31 characters. The firmware checks neither
-zone numbers nor times, so the API must.
+`interval` and `time` are in seconds. There are at most 8 steps, and names are cut to 31 characters. The firmware doesn't
+check zone numbers, and it only cuts a step to the maximum run time, so the API must check both.
 
 ## Today: from the device 🟢
 
@@ -70,7 +72,8 @@ One topic, `state`, QoS 1, not retained:
 - **Repeating "on" closes the valve.** With a master and a delay, "on" for an open zone closes it, waits, and reopens it. The API
   must not resend "on" to a zone that is already on.
 - **The master zone sends no events** when switched directly.
-- **There is no maximum run time.** A zone opened by hand or by MQTT stays open until told to close.
+- **A zone closes by itself after 2 hours**, with a normal `zone_off`. Another "on" starts the 2 hours again.
+- **Events can be missing.** More than 32 waiting at once are dropped.
 - **The master delay doesn't persist.** Every master change, including the one applied at boot, saves 5 s again.
 - **Time zones** are POSIX strings such as `GMT0BST,M3.5.0/1,M10.5.0`, read at boot. The API stores IANA names such as
   `Europe/London` and must convert.

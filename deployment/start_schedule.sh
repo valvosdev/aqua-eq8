@@ -9,9 +9,9 @@ fi
 DEVICE_ID=$1
 SCHEDULE_NUM=$2
 
-# Validate schedule number is between 1 and 4
-if ! [[ "$SCHEDULE_NUM" =~ ^[1-4]$ ]]; then
-    echo "Error: Schedule number must be between 1 and 4."
+# Validate schedule number is between 0 and 3
+if ! [[ "$SCHEDULE_NUM" =~ ^[0-3]$ ]]; then
+    echo "Error: Schedule number must be between 0 and 3."
     exit 1
 fi
 

@@ -6,8 +6,8 @@ to a device. The next watering season is the deadline for all four.
 | | Finding | Evidence | Priority |
 | --- | --- | --- | --- |
 | FW-01 | The device restarts about every hour, and after Wi-Fi dropouts. Fixed in code, not yet on the device | Code, the broker log, an emulator | Urgent |
-| FW-02 | A running schedule can't be stopped over MQTT | Code | High |
-| FW-03 | An empty zone message opens the valve | Code | Urgent |
+| FW-02 | A running schedule can't be stopped over MQTT. Fixed in code, not yet on the device | Code, an emulator | High |
+| FW-03 | An empty zone message opens the valve, and the device can freeze. Fixed in code, not yet on the device | Code, an emulator | Urgent |
 | FW-04 | Certificates expire on 26 June 2027 | The certificates | High |
 
 ## FW-01: Device restarts about every hour
@@ -48,39 +48,69 @@ reconnect without restarting.
 
 > **Plane:** VLS-6 · priority: high · labels: finding, area/firmware
 
-`deployment/stop_schedule.sh` publishes to `schedule/{n}/stop`, but `device_mqtt.c` (lines 121–130) handles only `/set` and `/start`.
-The message is received and dropped, with no error. The only ways to stop a schedule are the status button on the device or switching
-off its power. Closing the current zone doesn't help: the next step opens its own.
+`deployment/stop_schedule.sh` publishes to `schedule/{n}/stop`, but `device_mqtt.c` handled only `/set` and `/start`. The message was
+received and dropped, with no error. The only ways to stop a schedule were the status button on the device or switching off its power.
+Closing the current zone didn't help: the next step opened its own.
 
-**Also:** the start and stop scripts accept schedules 1 to 4, while the firmware numbers them 0 to 3. So `start_schedule.sh <device> 1`
-starts the **second** slot, 4 is refused by the device, and slot 0 can't be reached.
+**Also:**
 
-**Confirm on a device.** Start a schedule with no valves wired, run the stop script, and see the next zone still come on.
+- The start and stop scripts accepted schedules 1 to 4, while the firmware numbers them 0 to 3. So 1 started the **second** slot, 4
+  was refused by the device, and slot 0 couldn't be reached.
+- The status button stopped a schedule by deleting its task. A task deleted while it holds the zone lock never gives it back, and then
+  no valve can be closed any more.
+
+**Now.** A stop closes **every** zone, also those opened by hand. It is ignored if that slot isn't the one running. The scripts accept
+0 to 3; the numbers 1 to 3 mean the same slots as before.
+
+**Tested** on 29 Dec 2026 in the emulator: stopping the running schedule, stopping another one, a second start while one runs, start
+and stop right after each other, and starting again afterwards.
+
+**Confirm on a device.** Start a schedule with no valves wired and run the stop script: all zone lights go out and the next zone doesn't
+come on. Then do the same with the status button.
 
 **Fix.**
 
-- [ ] Handle `/stop` by calling the existing `device_schedule_stop_current`, only when that slot is the one running
-- [ ] Check that function deletes its task safely; it can be stopped while holding a lock
-- [ ] Make the scripts and the firmware use the same numbers, 0 to 3
+- [x] Handle `/stop`, only when that slot is the one running
+- [x] Let the schedule's task end by itself instead of deleting it
+- [x] Make the scripts and the firmware use the same numbers, 0 to 3
+- [ ] Check it on a device
 
 ## FW-03: Empty zone message opens the valve
 
 > **Plane:** VLS-7 · priority: urgent · labels: finding, area/firmware
 
-`device_mqtt.c` line 72 decides "on" with `strncmp(payload, "1", payload_len) == 0`. With an empty payload the length is 0, and
-comparing zero characters always matches. An empty message on `zone/{n}/set` therefore **opens** the valve. So does the single letter
-`O`.
+`device_mqtt.c` decided "on" with `strncmp(payload, "1", payload_len) == 0`. With an empty payload the length is 0, and comparing zero
+characters always matches. An empty message on `zone/{n}/set` therefore **opened** the valve. So did the single letter `O`. An empty
+message on `master/set` removed the master valve.
 
-Empty messages are easy to send by accident: publishing one is the standard way to clear a retained message. There is also no maximum
-run time, so the valve would stay open until someone closes it.
+Empty messages are easy to send by accident: publishing one is the standard way to clear a retained message. There was also no maximum
+run time, so the valve would stay open until someone closed it.
 
-**Confirm on a device.** With no valves wired, publish an empty message to a zone and watch its light.
+**The device could also freeze**, found while testing the fix. Handling an MQTT command and reporting that a zone opened each waited for
+a lock the other one held. From then on zones, buttons and MQTT were dead, and an open valve stayed open until the power was
+switched off. It takes a command arriving at the moment a zone opens after the master delay, so it is rare in daily use. Events now
+wait in a queue of their own. If more than 32 are waiting, further ones are dropped and logged; the zones still switch.
+
+**Now.** Only `1`, `ON`, `0` and `OFF` count; anything else is ignored and logged. Any zone, the master included, closes after 2 hours
+(`ZONE_MAX_RUN_SEC`), and a schedule step can't run longer than that.
+
+**Tested** on 29 Dec 2026 in the emulator, old and new firmware side by side:
+
+- Empty and `O`: the old firmware opened the valve, the new one ignored them. An empty `master/set` is ignored too.
+- Maximum run time: checked with a limit of 12 seconds, not with the full 2 hours.
+- Freeze, by sending about 500 messages in a few seconds: the old firmware froze in 2 runs. The new one still answered in every run that
+  counts, 6 in the last series. Runs in which the emulator's own clock stopped don't count; that happened with both versions.
+
+**Confirm on a device.** With no valves wired, publish an empty message to a zone: its light stays off. Then leave one zone on for more
+than 2 hours: it must close by itself.
 
 **Fix.**
 
-- [ ] Compare the length as well as the text; accept only `1`, `ON`, `0` and `OFF`
-- [ ] Ignore and log anything else
-- [ ] Add a maximum run time per zone in the firmware, so no message can leave a valve open for good
+- [x] Compare the length as well as the text; accept only `1`, `ON`, `0` and `OFF`
+- [x] Ignore and log anything else
+- [x] Add a maximum run time in the firmware, so no message can leave a valve open for good
+- [x] Report events without waiting for the MQTT client
+- [ ] Check it on a device
 
 ## FW-04: MQTT certificates expire on 26 June 2027
 
