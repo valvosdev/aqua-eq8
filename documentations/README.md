@@ -26,6 +26,7 @@ Legend: 🟢 exists today · 🟣 new, to be built · 🟠 open question
 | [US-02 Login](user-stories/US-02-login.md) | Sign in, stay signed in, lock after 5 wrong passwords | US-01 |
 | [US-03 Forgot password](user-stories/US-03-forgot-password.md) | Set a new password with an emailed code | US-01, US-02 |
 | [US-04 Dashboard (mocked)](user-stories/US-04-dashboard-mocked.md) | Watering dashboard on demo data | US-02 |
+| [US-05 Zone commands](user-stories/US-05-zone-commands.md) | Start and stop zones through the API and MQTT | US-02, FW-02, FW-03 |
 
 ### Foundation
 

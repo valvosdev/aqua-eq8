@@ -15,8 +15,8 @@ valve really did within about a second. Watering keeps working when the internet
 | Firmware | 🟢 Zones, master valve with delay, 4 schedule slots, Wi-Fi setup over BLE, MQTT over mutual TLS |
 | Broker | 🟢 Mosquitto 2.0 on Kubernetes |
 | Control | 🟢 By hand: `mosquitto_pub` and the scripts in `deployment/` |
-| Backend `api/` | 🟢 Skeleton: Echo v5, fx, GORM, a basic login. No device code, no migrations, no tests |
-| `mobile/`, `web/` | Empty |
+| Backend `api/` | 🟢 Accounts and sign-in; starting and stopping zones over MQTT ([US-05](../user-stories/US-05-zone-commands.md)) |
+| `mobile/`, `web/` | 🟢 Sign-in, and a dashboard on demo data |
 
 The root README also describes OTA updates, telemetry, Secure Boot, Flash Encryption and a certificate per device. **None of
 these is built or switched on yet.**
@@ -90,8 +90,9 @@ What the user sees at each point:
 
 Commands are **never retained or queued for an offline device**. A valve must not open an hour later because a message waited.
 
-The "waiting" state and acknowledgements need [firmware additions](mqtt-contract.md#v1-additions). Until then, the API can only
-confirm a command from the `zone_on` and `zone_off` events, and must allow for the master delay in its timeout.
+The "waiting" state, acknowledgements and "offline" need [firmware additions](mqtt-contract.md#v1-additions). Until then, the API
+confirms a command only from the `zone_on` and `zone_off` events, allows for the master delay in its timeout, and a command to a
+device that is off ends as `no_answer`.
 
 ## Schedules
 
@@ -105,7 +106,7 @@ The firmware has 4 slots. Each has up to 8 steps, a pause between steps, and one
 Local on Docker Compose, then development and production on Kubernetes with Helm. Production is on `valvos.dev`. The two share no
 database, broker or secret. Details: [Deployment and hosting](deployment.md).
 
-The simulated device is a small Go program that speaks the [MQTT contract](mqtt-contract.md), so nobody needs to open a real valve
+The simulated device (`make simulator` in `api/`) is a small Go program that speaks the [MQTT contract](mqtt-contract.md), so nobody needs to open a real valve
 to test.
 
 ## Decisions
@@ -158,7 +159,7 @@ Changing is simple while there is one author, and hard once others contribute. W
 
 First FND-01 and FND-02, then US-01 to US-04, with FND-03 and FND-04 beside them. After these stories:
 
-1. MQTT gateway in the API, plus the simulated device.
+1. MQTT gateway in the API, plus the simulated device: [US-05](../user-stories/US-05-zone-commands.md).
 2. Firmware contract v1: state snapshot, online/offline, acknowledgements, maximum run time.
 3. A certificate per device and broker access rules.
 4. Device pairing, delivering broker address and certificates, then the real dashboard replacing the mock.

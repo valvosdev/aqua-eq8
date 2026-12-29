@@ -1,0 +1,22 @@
+package watering
+
+import "github.com/valvosdev/aqua-eq8/api/infrastructure/apperr"
+
+var (
+	ErrDeviceNotFound  = apperr.New(apperr.NotFound, "device_not_found", "This controller doesn't exist.")
+	ErrZoneNotFound    = apperr.New(apperr.NotFound, "zone_not_found", "This zone doesn't exist.")
+	ErrCommandNotFound = apperr.New(apperr.NotFound, "command_not_found", "This command doesn't exist.")
+
+	ErrInvalidDuration = apperr.New(apperr.Validation, "invalid_duration", "Choose how long to water, up to the zone's limit.")
+	ErrInvalidKey      = apperr.New(apperr.Validation, "invalid_idempotency_key", "The Idempotency-Key is longer than 100 characters.")
+
+	ErrNotAllowed = apperr.New(apperr.Forbidden, "not_allowed", "You can look, but not start or stop zones.")
+
+	ErrAlreadyOn = apperr.New(apperr.Conflict, "zone_already_on", "This zone is already on.")
+	ErrStarting  = apperr.New(apperr.Conflict, "zone_starting", "This zone is already starting.")
+	ErrIsMaster  = apperr.New(apperr.Conflict, "zone_is_master", "The master valve opens by itself with any other zone.")
+	ErrKeyReused = apperr.New(apperr.Conflict, "idempotency_key_reused", "This Idempotency-Key was used for another command.")
+
+	ErrDeviceBusy        = apperr.New(apperr.TooManyRequests, "device_busy", "Too many commands for this controller. Try again in a moment.")
+	ErrBrokerUnavailable = apperr.New(apperr.Unavailable, "broker_unavailable", "The controller can't be reached at the moment.")
+)

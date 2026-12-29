@@ -32,6 +32,7 @@ var Module = fx.Options(
 	fx.Provide(
 		func(s authentication.AuthService) khttp.SessionChecker { return s },
 		http.AsHTTPHandler(v1.NewAuthHandler),
+		http.AsHTTPHandler(v1.NewDeviceHandler),
 	),
 	fx.Invoke(
 		http.NewHttpRouter,

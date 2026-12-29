@@ -68,6 +68,8 @@ func TestSettingsMustFit(t *testing.T) {
 		"app address":           {map[string]string{"AQUA_PUBLIC_APP_URL": "http://localhost:5173"}, ""},
 		"app address, slash":    {map[string]string{"AQUA_PUBLIC_APP_URL": "https://app.x.dev/"}, "AQUA_PUBLIC_APP_URL"},
 		"app address, any":      {map[string]string{"AQUA_PUBLIC_APP_URL": "*"}, "AQUA_PUBLIC_APP_URL"},
+		"broker without port":   {map[string]string{"AQUA_MQTT_ADDRESS": "broker"}, "AQUA_MQTT_ADDRESS"},
+		"broker, half a key":    {map[string]string{"AQUA_MQTT_ADDRESS": "b:8883", "AQUA_MQTT_CERT_FILE": "c"}, "AQUA_MQTT_KEY_FILE"},
 		"zero limit":            {map[string]string{"AQUA_AUTH_RATE_LIMIT": "0"}, "AQUA_AUTH_RATE_LIMIT"},
 	} {
 		t.Run(name, func(t *testing.T) {

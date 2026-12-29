@@ -8,6 +8,7 @@ import (
 
 	"github.com/valvosdev/aqua-eq8/api/infrastructure"
 	"github.com/valvosdev/aqua-eq8/api/infrastructure/config"
+	"github.com/valvosdev/aqua-eq8/api/internal/mqtt"
 	"github.com/valvosdev/aqua-eq8/api/internal/server"
 	"github.com/valvosdev/aqua-eq8/api/internal/storage"
 	"github.com/valvosdev/aqua-eq8/api/internal/usecases"
@@ -35,6 +36,7 @@ func main() {
 		infrastructure.Module,
 		storage.Module,
 		usecases.Module,
+		mqtt.Module,
 		server.Module,
 	).Run()
 }

@@ -130,7 +130,8 @@ before that date.
 - [ ] Decide whether to only renew, or to move at the same time to one certificate per device, delivered during BLE setup instead of
   built in (see `architecture/security.md`). Paid hosting needs that anyway, and it would save a second round of reflashing
 - [ ] Create a new authority with a long life, such as 10 years, and keep its key off the cluster and out of the firmware
-- [ ] Update `generate-cert-key.sh`: longer life, and the broker's name in the server certificate
+- [ ] Update `generate-cert-key.sh`: longer life, and the broker's name in the server certificate as `subjectAltName`. The API can't
+  connect without it (US-05), and this part works with the current authority, without reflashing
 - [ ] Have the broker trust both the old and the new authority while devices are being reflashed
 - [ ] Reflash every device and check that each connects, before May 2027
 - [ ] Add a reminder or alert 60 days before the next expiry

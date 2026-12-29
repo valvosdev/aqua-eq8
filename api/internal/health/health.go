@@ -3,7 +3,7 @@ package health
 
 import (
 	"context"
-	"net"
+	"errors"
 	"sync"
 	"time"
 
@@ -34,17 +34,18 @@ func NewService(checks []Check, timeout time.Duration) *Service {
 	return &Service{checks: checks, timeout: timeout}
 }
 
-// New checks PostgreSQL, Redis and the broker. The broker isn't required: sign-in works without it. It is only checked
-// for an open port, until the MQTT gateway can report its own connection.
-func New(cfg *config.Config, db *gorm.DB, redis *goredis.Client) *Service {
+// Broker is the MQTT gateway's connection.
+type Broker interface{ Connected() bool }
+
+// New checks PostgreSQL, Redis and the broker. The broker isn't required: sign-in works without it.
+func New(cfg *config.Config, db *gorm.DB, redis *goredis.Client, mqtt Broker) *Service {
 	broker := Check{Name: "broker"}
-	if addr := cfg.MQTT.Address; addr != "" {
-		broker.Run = func(ctx context.Context) error {
-			conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", addr)
-			if err != nil {
-				return err
+	if cfg.MQTT.Address != "" {
+		broker.Run = func(context.Context) error {
+			if !mqtt.Connected() {
+				return errors.New("not connected")
 			}
-			return conn.Close()
+			return nil
 		}
 	}
 	return NewService([]Check{

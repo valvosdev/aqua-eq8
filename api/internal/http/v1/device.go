@@ -1,0 +1,162 @@
+package v1
+
+import (
+	nhttp "net/http"
+	"strconv"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/labstack/echo/v5"
+	"github.com/valvosdev/aqua-eq8/api/infrastructure/apperr"
+	khttp "github.com/valvosdev/aqua-eq8/api/infrastructure/http"
+	"github.com/valvosdev/aqua-eq8/api/internal/domain/device"
+	"github.com/valvosdev/aqua-eq8/api/internal/http"
+	"github.com/valvosdev/aqua-eq8/api/internal/usecases/authentication"
+	"github.com/valvosdev/aqua-eq8/api/internal/usecases/watering"
+)
+
+var errInvalidAction = apperr.New(apperr.Validation, "invalid_action", `The action must be "on" or "off".`)
+
+type DeviceHandler struct{ service watering.Service }
+
+func NewDeviceHandler(s watering.Service) *DeviceHandler { return &DeviceHandler{s} }
+
+func (h *DeviceHandler) RegisterRoutes(groups http.RouterGroups) {
+	g := groups.Protected.Group("", noStore)
+	g.GET("/devices", h.List)
+	g.GET("/devices/:id", h.Get)
+	g.POST("/devices/:id/zones/:number/commands", h.Switch)
+	g.POST("/devices/:id/stop", h.StopAll)
+	g.GET("/commands/:id", h.Command)
+}
+
+func (h *DeviceHandler) List(c *echo.Context) error {
+	who, err := caller(c)
+	if err != nil {
+		return err
+	}
+	devices, err := h.service.Devices(c.Request().Context(), who)
+	if err != nil {
+		return err
+	}
+	out := make([]any, len(devices))
+	for i := range devices {
+		out[i] = deviceBody(&devices[i])
+	}
+	return c.JSON(nhttp.StatusOK, map[string]any{"devices": out})
+}
+
+func (h *DeviceHandler) Get(c *echo.Context) error {
+	who, id, err := callerAndID(c, watering.ErrDeviceNotFound)
+	if err != nil {
+		return err
+	}
+	d, err := h.service.Device(c.Request().Context(), who, id)
+	if err != nil {
+		return err
+	}
+	return c.JSON(nhttp.StatusOK, deviceBody(d))
+}
+
+func (h *DeviceHandler) Switch(c *echo.Context) error {
+	who, id, err := callerAndID(c, watering.ErrDeviceNotFound)
+	if err != nil {
+		return err
+	}
+	zone, err := strconv.Atoi(c.Param("number"))
+	if err != nil {
+		return watering.ErrZoneNotFound
+	}
+	var req struct {
+		Action  string `json:"action"`
+		Seconds int    `json:"seconds"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return err
+	}
+	var cmd *device.Command
+	switch req.Action {
+	case "on":
+		cmd, err = h.service.Start(c.Request().Context(), who, id, zone, req.Seconds, key(c))
+	case "off":
+		cmd, err = h.service.Stop(c.Request().Context(), who, id, zone, key(c))
+	default:
+		return errInvalidAction
+	}
+	return accepted(c, cmd, err)
+}
+
+func (h *DeviceHandler) StopAll(c *echo.Context) error {
+	who, id, err := callerAndID(c, watering.ErrDeviceNotFound)
+	if err != nil {
+		return err
+	}
+	cmd, err := h.service.StopAll(c.Request().Context(), who, id, key(c))
+	return accepted(c, cmd, err)
+}
+
+func (h *DeviceHandler) Command(c *echo.Context) error {
+	who, id, err := callerAndID(c, watering.ErrCommandNotFound)
+	if err != nil {
+		return err
+	}
+	cmd, err := h.service.Command(c.Request().Context(), who, id)
+	if err != nil {
+		return err
+	}
+	return c.JSON(nhttp.StatusOK, commandBody(cmd))
+}
+
+func accepted(c *echo.Context, cmd *device.Command, err error) error {
+	if err != nil {
+		return err
+	}
+	return c.JSON(nhttp.StatusAccepted, commandBody(cmd))
+}
+
+func key(c *echo.Context) string { return c.Request().Header.Get("Idempotency-Key") }
+
+func caller(c *echo.Context) (watering.Caller, error) {
+	who, ok := khttp.UserMetadataFromContext(c.Request().Context())
+	if !ok {
+		return watering.Caller{}, authentication.ErrInvalidSession
+	}
+	return watering.Caller{UserID: who.UserID, AccountID: who.AccountID, Roles: who.Roles}, nil
+}
+
+// callerAndID also reads the id in the path. An id that isn't one can't exist, so it is notFound.
+func callerAndID(c *echo.Context, notFound error) (who watering.Caller, id uuid.UUID, err error) {
+	if who, err = caller(c); err != nil {
+		return who, id, err
+	}
+	if id, err = uuid.Parse(c.Param("id")); err != nil {
+		return who, id, notFound
+	}
+	return who, id, nil
+}
+
+func deviceBody(d *device.Device) map[string]any {
+	zones := make([]any, len(d.Zones))
+	for i, z := range d.Zones {
+		zones[i] = map[string]any{
+			"number": z.Number, "name": z.Name, "state": z.State, "is_master": z.IsMaster,
+			"ends_at": utc(z.EndsAt), "max_seconds": z.MaxSeconds,
+		}
+	}
+	return map[string]any{"id": d.ID, "name": d.Name, "last_seen_at": utc(d.LastSeenAt), "zones": zones}
+}
+
+func commandBody(c *device.Command) map[string]any {
+	return map[string]any{
+		"id": c.ID, "device_id": c.DeviceID, "kind": c.Kind, "zone_number": c.ZoneNumber, "seconds": c.Seconds,
+		"status": c.Status, "reason": c.Reason, "created_at": utc(c.CreateDate), "settled_at": utc(c.SettledAt),
+	}
+}
+
+func utc(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	u := t.UTC()
+	return &u
+}

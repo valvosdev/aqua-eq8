@@ -1,0 +1,115 @@
+package postgres
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/valvosdev/aqua-eq8/api/internal/domain/device"
+	"github.com/valvosdev/aqua-eq8/api/internal/usecases/watering"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+// WateringStore keeps devices, zones and commands in PostgreSQL.
+type WateringStore struct{ db *gorm.DB }
+
+var _ watering.Store = (*WateringStore)(nil)
+
+func NewWateringStore(db *gorm.DB) *WateringStore { return &WateringStore{db} }
+
+func (s *WateringStore) InTx(ctx context.Context, fn func(watering.Store) error) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(&WateringStore{tx}) })
+}
+
+// AddDevice saves a new device with its zones. It isn't part of watering.Store: only cmd/device adds devices.
+func (s *WateringStore) AddDevice(ctx context.Context, d *device.Device) error {
+	return wrap("add device", s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return tx.Create(d).Error }))
+}
+
+func byNumber(db *gorm.DB) *gorm.DB { return db.Order("number") }
+
+func (s *WateringStore) Devices(ctx context.Context, accountID uuid.UUID) ([]device.Device, error) {
+	var out []device.Device
+	err := s.db.WithContext(ctx).Preload("Zones", byNumber).Where("account_id = ?", accountID).Order("created_at, id").Find(&out).Error
+	return out, wrap("list devices", err)
+}
+
+func (s *WateringStore) Device(ctx context.Context, accountID, id uuid.UUID) (*device.Device, error) {
+	return findDevice(s.db.WithContext(ctx).Where("account_id = ? AND id = ?", accountID, id))
+}
+
+func (s *WateringStore) LockDevice(ctx context.Context, id uuid.UUID) (*device.Device, error) {
+	return s.lock(ctx, "id = ?", id)
+}
+
+func (s *WateringStore) LockDeviceByAddress(ctx context.Context, a device.Address) (*device.Device, error) {
+	return s.lock(ctx, "mqtt_tenant_id = ? AND mqtt_device_id = ?", a.Tenant, a.Device)
+}
+
+// lock takes the lock first and reads the zones afterwards, so it sees what the previous holder wrote. NO KEY UPDATE
+// doesn't stop others from adding rows that refer to the device.
+func (s *WateringStore) lock(ctx context.Context, where string, args ...any) (*device.Device, error) {
+	return findDevice(s.db.WithContext(ctx).Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Where(where, args...))
+}
+
+func findDevice(db *gorm.DB) (*device.Device, error) {
+	var d device.Device
+	if err := db.Preload("Zones", byNumber).Take(&d).Error; err != nil {
+		return nil, wrap("find device", err)
+	}
+	return &d, nil
+}
+
+func (s *WateringStore) SaveSeen(ctx context.Context, deviceID uuid.UUID, at time.Time) error {
+	return wrap("save last seen", s.db.WithContext(ctx).Model(&device.Device{}).Where("id = ?", deviceID).Update("last_seen_at", at).Error)
+}
+
+func (s *WateringStore) SaveZone(ctx context.Context, z *device.Zone) error {
+	return wrap("save zone", s.db.WithContext(ctx).Save(z).Error)
+}
+
+func (s *WateringStore) AddCommand(ctx context.Context, c *device.Command) error {
+	return wrap("add command", s.db.WithContext(ctx).Create(c).Error)
+}
+
+func (s *WateringStore) SaveCommand(ctx context.Context, c *device.Command) error {
+	return wrap("save command", s.db.WithContext(ctx).Save(c).Error)
+}
+
+func (s *WateringStore) MarkSent(ctx context.Context, id uuid.UUID) error {
+	return wrap("mark command sent", s.db.WithContext(ctx).Model(&device.Command{}).
+		Where("id = ? AND status = ?", id, device.Pending).Update("status", device.Sent).Error)
+}
+
+func (s *WateringStore) Command(ctx context.Context, accountID, id uuid.UUID) (*device.Command, error) {
+	return findCommand(s.db.WithContext(ctx).
+		Where("id = ? AND device_id IN (SELECT id FROM devices WHERE account_id = ?)", id, accountID))
+}
+
+func (s *WateringStore) CommandByKey(ctx context.Context, userID uuid.UUID, key string) (*device.Command, error) {
+	return findCommand(s.db.WithContext(ctx).Where("user_id = ? AND idempotency_key = ?", userID, key))
+}
+
+func findCommand(db *gorm.DB) (*device.Command, error) {
+	var c device.Command
+	if err := db.Take(&c).Error; err != nil {
+		return nil, wrap("find command", err)
+	}
+	return &c, nil
+}
+
+func (s *WateringStore) OpenCommands(ctx context.Context, deviceID uuid.UUID) ([]device.Command, error) {
+	var out []device.Command
+	err := s.db.WithContext(ctx).Where("device_id = ? AND status IN ('pending', 'sent')", deviceID).Order("created_at, id").Find(&out).Error
+	return out, wrap("list open commands", err)
+}
+
+func (s *WateringStore) DevicesWithWork(ctx context.Context, now time.Time) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	err := s.db.WithContext(ctx).Raw(`
+		SELECT device_id FROM commands WHERE status IN ('pending', 'sent') AND expires_at <= @now
+		UNION
+		SELECT device_id FROM zones WHERE close_at <= @now`, map[string]any{"now": now}).Scan(&out).Error
+	return out, wrap("list devices with work", err)
+}

@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"net/url"
 	"slices"
@@ -104,6 +105,13 @@ type (
 	mqtt struct {
 		// Address is the broker's host:port. Empty: no broker is set up, and /ready says so.
 		Address string `env:"AQUA_MQTT_ADDRESS"`
+		// CAFile holds the authority that signed the broker's certificate. Empty: the system's authorities.
+		CAFile string `env:"AQUA_MQTT_CA_FILE"`
+		// CertFile and KeyFile are the API's own certificate for the broker.
+		CertFile string `env:"AQUA_MQTT_CERT_FILE"`
+		KeyFile  string `env:"AQUA_MQTT_KEY_FILE"`
+		// ServerName is the name in the broker's certificate, when it differs from the host in Address.
+		ServerName string `env:"AQUA_MQTT_SERVER_NAME"`
 	}
 
 	metrics struct {
@@ -163,6 +171,14 @@ func (c *Config) problems() (out []string) {
 		}
 	default:
 		out = append(out, "AQUA_MAIL_TRANSPORT must be brevo, smtp or console")
+	}
+	if c.MQTT.Address != "" {
+		if _, _, err := net.SplitHostPort(c.MQTT.Address); err != nil {
+			out = append(out, "AQUA_MQTT_ADDRESS must look like broker.example.com:8883")
+		}
+		if (c.MQTT.CertFile == "") != (c.MQTT.KeyFile == "") {
+			out = append(out, "AQUA_MQTT_CERT_FILE and AQUA_MQTT_KEY_FILE only work together")
+		}
 	}
 	if c.HTTP.AppURL != "" {
 		// Compared with the browser's Origin header, which is scheme, host and port only.

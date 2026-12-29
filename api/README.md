@@ -18,7 +18,7 @@ make run       # http://localhost:4020
 | Address | What |
 | --- | --- |
 | `localhost:4020/health` | The process is alive |
-| `localhost:4020/ready` | PostgreSQL and Redis work. A broker that is down is shown, but doesn't count |
+| `localhost:4020/ready` | PostgreSQL and Redis work. A missing broker connection is shown, but doesn't count |
 | `localhost:8025` | Every email the API sent |
 
 Port already in use? Set `AQUA_LOCAL_POSTGRES_PORT`, `AQUA_LOCAL_REDIS_PORT`, `AQUA_LOCAL_MQTT_PORT`, `AQUA_LOCAL_SMTP_PORT` or
@@ -40,6 +40,18 @@ skipped, except in CI, where that is a failure.
 ## Change the database
 
 Add a numbered file to [`migrations/sql`](migrations/sql/README.md) and run `make migrate`.
+
+## Water without water
+
+A simulated controller answers like the firmware does. Sign up in the app or with the API first.
+
+```bash
+make device ARGS="-email you@example.com -tenant local -device 1 -name Garden -master 1"   # once
+make simulator ARGS="-tenant local -device 1 -master 1"
+```
+
+Then start and stop zones as in [US-05](../documentations/user-stories/US-05-zone-commands.md). **`make device` works for a real
+controller too, and starting its zone opens a real valve.** Read "What stops the water" in that story first.
 
 ## Local broker
 

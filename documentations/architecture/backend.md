@@ -21,7 +21,7 @@ flowchart TD
 | `internal/usecases/` 🟢 | One package per area; the interfaces it needs | No HTTP or MQTT types |
 | `internal/storage/` 🟢 | Repositories (Postgres), pub/sub and limits (Redis) | |
 | `internal/http/v1/` 🟢 | Handlers: read the request, call a use case, shape the answer | No business rules |
-| `internal/mqtt/` 🟣 | Gateway: topics, payloads, connection, per-device queues | The only code that knows topic names |
+| `internal/mqtt/` 🟢 | Gateway: topics, payloads, connection, events | The only code that knows topic names |
 | `infrastructure/` 🟢 | Config, database, middleware, errors | |
 | `migrations/` 🟢 | Numbered SQL files, run by `cmd/migration` | No GORM AutoMigrate |
 
@@ -32,8 +32,8 @@ flowchart TD
 | `authentication` 🟢 | Register, verify, login, refresh, logout, reset | US-01 to US-03 |
 | `account` 🟢 basic | Accounts, members, roles | US-01 |
 | `mailer` 🟢 | Sends codes and the "password changed" notice. One interface with Brevo, SMTP and console versions ([email](deployment.md#email)) | US-01 |
-| `device` 🟣 | Devices, zones, settings, claiming | Later |
-| `command` 🟣 | Validates, stores, sends and settles commands | Later |
+| `watering` 🟢 | Reads devices and zones; validates, stores, sends and settles commands; closes zones on time | US-05 |
+| `device` 🟣 | Settings, claiming. Until then `cmd/device` adds a device | Later |
 | `schedule` 🟣 | Stores and syncs schedules | Later |
 | `realtime` 🟣 | Redis to SSE | Later |
 
@@ -53,10 +53,10 @@ Base path `/api/v1`. JSON in `snake_case`, times in UTC (RFC 3339), ids are UUID
 | `POST /auth/password/forgot` | Public | US-03 |
 | `POST /auth/password/forgot/verify` | Public | US-03 |
 | `POST /auth/password/reset` | Reset token | US-03 |
-| `GET /devices`, `GET /devices/{id}` | Member | Later |
-| `POST /devices/{id}/zones/{n}/commands` | Owner, operator | Later |
-| `POST /devices/{id}/stop` | Owner, operator | Later |
-| `GET /commands/{id}` | Member | Later |
+| `GET /devices`, `GET /devices/{id}` | Member | US-05 |
+| `POST /devices/{id}/zones/{n}/commands` | Owner, operator | US-05 |
+| `POST /devices/{id}/stop` | Owner, operator | US-05 |
+| `GET /commands/{id}` | Member | US-05 |
 | `GET`, `PUT /devices/{id}/schedules/{slot}` | Member reads; owner, operator writes | Later |
 | `GET /stream` | Signed in | Later |
 
@@ -90,11 +90,11 @@ erDiagram
 | `accounts` | `name`, `timezone` |
 | `account_members` | `account_id`, `user_id`, `role` (`OWNER`, `OPERATOR`, `VIEWER`); unique per pair |
 | `refresh_tokens` | `user_id`, `family_id`, `token_hash`, `expires_at`, `used_at`, `revoked_at` |
-| `devices` | `account_id`, `mqtt_tenant_id`, `mqtt_device_id`, `name`, `firmware`, `online`, `last_seen_at`, `config_version` |
-| `zones` | `device_id`, `number` (1–8), `name`, `state`, `is_master`, `max_seconds` |
+| `devices` | `account_id`, `mqtt_tenant_id`, `mqtt_device_id`, `name`, `master_delay_seconds`, `last_seen_at`; 🟣 `firmware`, `online`, `config_version` |
+| `zones` | `device_id`, `number` (1–8), `name`, `state`, `reported_at`, `is_master`, `max_seconds`, `ends_at`, `close_at` |
 | `schedules` | `device_id`, `slot` (0–3), `name`, `is_active`, `start_time`, `interval_seconds`, `synced_at` |
 | `schedule_steps` | `schedule_id`, `position`, `zone_number`, `seconds` |
-| `commands` | `device_id`, `user_id`, `kind`, `payload`, `status`, `sent_at`, `settled_at`, `reason` |
+| `commands` | `device_id`, `user_id`, `kind`, `zone_number`, `seconds`, `status`, `reason`, `idempotency_key`, `expires_at`, `settled_at` |
 | `device_events` | `device_id`, `kind`, `zone_number`, `source`, `at` |
 
 Devices keep the ids already flashed on them (`mqtt_tenant_id`, `mqtt_device_id`), separate from our UUIDs.
@@ -104,32 +104,40 @@ Devices keep the ids already flashed on them (`mqtt_tenant_id`, `mqtt_device_id`
 ```mermaid
 stateDiagram-v2
     [*] --> pending: saved
-    pending --> sent: broker accepted
-    pending --> failed: broker unreachable
-    sent --> acknowledged: device accepted
-    sent --> failed: rejected, or no answer in 5 s
-    acknowledged --> done: state matches
-    acknowledged --> failed: state never matched
+    pending --> sent: broker has it
+    pending --> failed: broker_unavailable
+    sent --> done: device reported it
+    sent --> failed: no_answer, or superseded by a stop
     done --> [*]
     failed --> [*]
 ```
 
-- **One MQTT connection per API replica**, opened at start and kept. Opening one per command would add a TLS handshake each time.
-- **One ordered queue per device**, each with its own goroutine, created on demand and closed when idle. "On" then "off" stays in
-  order for one device, while different devices run in parallel. A slow device never holds up another.
-- **A full queue answers `429`** instead of growing without limit.
+🟣 With firmware contract v1, `acknowledged` comes between `sent` and `done`.
+
+🟢 Today:
+
+- **One MQTT connection**, opened at start and kept. The API starts without a broker and connects when there is one.
+- **One ordered queue per device**, with a goroutine only while it has work. "On" then "off" stays in order for one device, while
+  different devices run in parallel. A slow device never holds up another.
+- **At most 16 commands wait per device**; more get `429`. A start that waited 5 seconds isn't sent any more.
 - **HTTP doesn't wait for the device.** It answers `202` once the broker has the message.
-- **Order across replicas:** a short Redis lock per device covers save and publish, so two replicas can't swap two commands.
+- **The closing time is saved before "on" is sent.** Every second the API looks for zones whose `close_at` has passed and sends "off",
+  again every 30 seconds until the device confirms, for up to 3 hours. So a restart, a broker outage or a lost message only delays the
+  closing. If a schedule on the device has reopened the same zone by then, its step is cut short.
+- **Changes to one device wait for each other** through a lock on its row, so an event and a command can't overwrite one another.
+- **Nothing sent before a connection broke arrives after it:** the API keeps no MQTT session.
 - **Incoming messages** use a shared subscription, so each is handled by one replica. That needs MQTT 5 on the API's connection;
-  Mosquitto 2.0 supports it, and devices stay on 3.1.1. Two replicas may then see one device's messages out of order, so the write
-  to `zones` checks `seq`.
+  devices stay on 3.1.1. The events of one device are handled in order.
 - **Repeats are safe:** a client may send an `Idempotency-Key` header, and the same key returns the same command.
 
-| Target (proposed, to be measured) | Value |
-| --- | --- |
-| Request received → broker has the command | p95 under 300 ms |
-| Device state received → on the user's screen | p95 under 500 ms |
-| Commands in parallel, different devices | 200 per second on one replica |
+🟣 Before a second replica sends commands: a short Redis lock per device around save and publish, so two replicas can't swap two
+commands, and `seq` from firmware contract v1, so an older report can't overwrite a newer one.
+
+| Target | Value | Measured on 29 Dec 2026, everything on one laptop |
+| --- | --- | --- |
+| Request received → broker has the command | p95 under 300 ms | 191 ms, with 50 simulated devices at once |
+| Device state received → on the user's screen | p95 under 500 ms | Not yet: needs SSE |
+| Commands in parallel, different devices | 200 per second on one replica | About 450 per second |
 
 ## Live updates
 
@@ -153,4 +161,4 @@ reconnects with a fresh token.
 - `gofmt -l .`, `go vet ./...` and `go test -race ./...` are clean before a commit.
 - Logs are structured and carry the correlation id. They never hold passwords, codes, tokens or email addresses.
 - Nothing of our own hosting is fixed in the code: addresses, providers and limits are settings.
-- `/health` says the process is alive; `/ready` 🟢 answers 503 when PostgreSQL or Redis is down, and also reports the broker.
+- `/health` says the process is alive; `/ready` 🟢 answers 503 when PostgreSQL or Redis is down, and also reports the connection to the broker.
