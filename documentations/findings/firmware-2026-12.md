@@ -1,11 +1,11 @@
 # Firmware findings, December 2026
 
-Found on 29 Dec 2026 by reading the firmware while writing the [MQTT contract](../architecture/mqtt-contract.md). No firmware was
-changed and no command was sent to a device. The next watering season is the deadline for all four.
+Found on 29 Dec 2026 by reading the firmware while writing the [MQTT contract](../architecture/mqtt-contract.md). No command was sent
+to a device. The next watering season is the deadline for all four.
 
 | | Finding | Evidence | Priority |
 | --- | --- | --- | --- |
-| FW-01 | The device restarts about every hour | Code, and the broker log | Urgent |
+| FW-01 | The device restarts about every hour, and after Wi-Fi dropouts. Fixed in code, not yet on the device | Code, the broker log, an emulator | Urgent |
 | FW-02 | A running schedule can't be stopped over MQTT | Code | High |
 | FW-03 | An empty zone message opens the valve | Code | Urgent |
 | FW-04 | Certificates expire on 26 June 2027 | The certificates | High |
@@ -17,20 +17,31 @@ changed and no command was sent to a device. The next watering season is the dea
 The device appears to crash and restart each time it syncs its clock, which is once an hour. A restart closes every valve and ends a
 running schedule, so watering is cut short.
 
-**Cause.** `on_time_synchronized` in `firmware/main/firmware.c` (line 78) runs on every sync, not only the first. It calls
-`device_mqtt_start`, which returns `ESP_ERR_INVALID_STATE` when MQTT is already running. `ESP_ERROR_CHECK` turns that into an abort.
+**Cause.** `on_time_synchronized` in `firmware/main/firmware.c` ran on every sync, not only the first. It called
+`device_mqtt_start`, which returns `ESP_ERR_INVALID_STATE` when MQTT is already running. `ESP_ERROR_CHECK` turned that into an abort.
 The sync interval is 3,600,000 ms (`CONFIG_LWIP_SNTP_UPDATE_DELAY`).
+
+Two more ways to the same restart, found while fixing it:
+
+- **Every Wi-Fi reconnect.** Getting an address set the clock sync's mode again, and ESP-IDF aborts when that happens while the sync
+  is running.
+- **MQTT that can't start**, for example without a broker address: a restart at every sync, over and over.
 
 **Evidence.** The broker's log shows a device connecting again every 3,608 or 3,609 seconds. At each reconnect the previous connection was still open, so the device had vanished without closing it.
 
-**Confirm on a device.** Leave it on a serial monitor for just over an hour, with no valves wired. Look for `ESP_ERROR_CHECK failed`
-right after "Time synchronization validated".
+**Reproduced** on 29 Dec 2026 in Espressif's emulator, running the real `app_main` with Ethernet in place of Wi-Fi and a clock sync
+every 15 seconds. The old firmware restarted in all three cases. The fixed one didn't, and a schedule ran for its full time across
+three syncs and a reconnect.
+
+**Confirm on a device.** With no valves wired, start a schedule longer than an hour and leave the device on a serial monitor for 3
+hours. "Clock synchronized." must appear about once an hour, with no restart. Then switch the Wi-Fi off for a minute: the device must
+reconnect without restarting.
 
 **Fix.**
 
-- [ ] Start MQTT only on the first sync; later syncs do nothing
-- [ ] Log the error instead of aborting when MQTT can't start
-- [ ] Check the Wi-Fi reconnect path, which calls `esp_sntp_init` again
+- [x] Start MQTT only on the first sync; later syncs do nothing, unless it failed to start
+- [x] Log the error instead of aborting when MQTT can't start
+- [x] Check the Wi-Fi reconnect path, which calls `esp_sntp_init` again
 - [ ] Run a device for 3 hours with a schedule running across a sync
 
 ## FW-02: Schedule stop command is ignored

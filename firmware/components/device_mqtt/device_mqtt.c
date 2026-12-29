@@ -237,7 +237,10 @@ esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controll
     esp_mqtt_client_register_event(s_mqtt_client, ESP_EVENT_ANY_ID, on_mqtt_event, NULL);
     
     ESP_LOGI(TAG, "Booting MQTT engine using Client ID: %s", dynamic_client_id);
-    return esp_mqtt_client_start(s_mqtt_client);
+    esp_err_t err = esp_mqtt_client_start(s_mqtt_client);
+    if (err != ESP_OK)
+        device_mqtt_stop(); // so that a later start isn't refused as "already running"
+    return err;
 }
 
 esp_err_t device_mqtt_stop(void)

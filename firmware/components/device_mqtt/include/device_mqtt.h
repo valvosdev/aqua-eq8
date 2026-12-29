@@ -13,6 +13,7 @@ extern "C"
     /**
      * @brief Allocates and fires up the background secure MQTT client connection worker
      * @note This function must only be executed AFTER network time synchronization completes.
+     * @return ESP_ERR_INVALID_STATE if it is already running. After any other error it can be called again.
      */
     esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controller_handle_t zone_engine);
 

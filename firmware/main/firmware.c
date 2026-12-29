@@ -68,17 +68,40 @@ static const char sec2_verifier[] = {
     0x4b, 0x76, 0x67, 0x25, 0xec, 0xbb, 0x38, 0x18, 0x17, 0x8e, 0x5f, 0xb6, 0x4e, 0x28, 0xe8, 0x30};
 
 
+// Runs after every clock sync, about once an hour. MQTT needs the right time to check certificates, so the first sync
+// starts it. If that fails, the next sync tries again. Never abort here: a restart closes every valve.
 static void on_time_synchronized(struct timeval *tv)
 {
-    ESP_LOGW("app_main", "Time synchronization validated via SNTP cluster.");
-    
+    ESP_LOGI(APP_TAG, "Clock synchronized.");
+
     device_runtime_config_t runtime_conf;
-    if (device_config_load_from_nvs(&runtime_conf) == ESP_OK) {
-        // Safe linear boot dependency injection
-        ESP_ERROR_CHECK(device_mqtt_start(&runtime_conf, global_zone_engine));
-    } else {
-        ESP_LOGE("app_main", "Critical: NVS config corrupt. Cannot mount secure MQTT layer.");
+    esp_err_t err = device_config_load_from_nvs(&runtime_conf);
+    if (err != ESP_OK)
+    {
+        ESP_LOGE(APP_TAG, "MQTT not started: no settings (%s).", esp_err_to_name(err));
+        return;
     }
+
+    err = device_mqtt_start(&runtime_conf, global_zone_engine);
+    if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) // INVALID_STATE: already running
+    {
+        ESP_LOGE(APP_TAG, "MQTT not started: %s. Trying again after the next clock sync.", esp_err_to_name(err));
+    }
+}
+
+// Runs whenever Wi-Fi gets an address, so also after each reconnect. The sync keeps running while Wi-Fi is away, and
+// setting its mode again would abort.
+static void start_clock_sync_once(void)
+{
+    static bool started = false; // only the event task gets here
+    if (started)
+        return;
+    started = true;
+
+    esp_sntp_setoperatingmode(SNTP_OPMODE_POLL);
+    esp_sntp_setservername(0, "pool.ntp.org");
+    sntp_set_time_sync_notification_cb(on_time_synchronized);
+    esp_sntp_init();
 }
 
 static void wifi_and_prov_event_handler(void *arg, esp_event_base_t event_base, int32_t event_id, void *event_data)
@@ -139,13 +162,8 @@ static void wifi_and_prov_event_handler(void *arg, esp_event_base_t event_base, 
 
         device_status_set_state(global_status_engine, STATUS_STATE_BOOTING, false);
         device_status_set_state(global_status_engine, STATUS_STATE_WIFI_CONNECTED, true);
-        
-        // Fire up background clock manager routines 
-        esp_sntp_setoperatingmode(SNTP_OPMODE_POLL);
-        esp_sntp_setservername(0, "pool.ntp.org");
-        sntp_set_time_sync_notification_cb(on_time_synchronized);
-        esp_sntp_init();
-    
+
+        start_clock_sync_once();
     }
 }
 
