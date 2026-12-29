@@ -106,15 +106,21 @@ API
 
 Shared client
 
-- [ ] Registration calls and error codes, name and code rules, with tests
+- [x] Registration calls and error codes, name and code rules, with tests
+- [x] What both forms do, shared by the two apps
 
 Mobile
 
-- [ ] Sign up and confirm email screens with tests
+- [x] Sign up and confirm email screens with tests
 
 Web
 
-- [ ] Sign up and confirm email screens with tests
+- [x] Sign up and confirm email screens with tests
+
+Waiting for other stories
+
+- [ ] "Sign in" and "Reset password" links, on the sign-up screen and for an email already registered (US-02, US-03)
+- [ ] Land on the dashboard after confirming; until then it is the start screen with a welcome (US-04)
 
 ## Depends on
 

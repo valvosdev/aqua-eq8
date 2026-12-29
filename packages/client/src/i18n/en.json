@@ -3,7 +3,10 @@
   "start": {
     "title": "Your garden, watered",
     "body": "Open and close valves, and see what each zone is doing.",
-    "connected": "Connected to the server"
+    "connected": "Connected to the server",
+    "createAccount": "Create account",
+    "welcome": "Welcome, {{name}}",
+    "signedInAs": "You're signed in as {{email}}."
   },
   "connection": {
     "checking": "Connecting to the server…",
@@ -18,5 +21,52 @@
   "notFound": {
     "title": "Page not found",
     "home": "Go to the start page"
+  },
+  "common": { "back": "Back" },
+  "fields": {
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 8 characters",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "code": "Code",
+    "codeHint": "6 digits, valid for 10 minutes"
+  },
+  "signUp": {
+    "title": "Create your account",
+    "submit": "Create account",
+    "busy": "Creating account…"
+  },
+  "confirmEmail": {
+    "title": "Confirm your email",
+    "sentTo": "Enter the code we sent to {{email}}.",
+    "notSent": "We couldn't send the code to {{email}}. Ask for a new one below.",
+    "resent": "We sent a new code. The old one no longer works.",
+    "submit": "Confirm email",
+    "busy": "Confirming…",
+    "resend": "Send a new code",
+    "resendIn": "Send a new code in {{time}}",
+    "differentEmail": "Use a different email"
+  },
+  "errors": {
+    "invalid_name": "Enter your name, up to 100 characters.",
+    "invalid_email": "Enter an email like name@example.com.",
+    "password_too_short": "Use at least 8 characters.",
+    "password_too_long": "Use a shorter password.",
+    "password_is_email": "Choose a password that isn't your email.",
+    "email_taken": "This email already has an account.",
+    "already_confirmed": "This email is already confirmed.",
+    "invalid_verification_token": "This sign-up is no longer valid. Use the link below to sign up again.",
+    "code_incomplete": "Enter the 6 digits from the email.",
+    "invalid_code": "That code is wrong or has expired. Check it, or ask for a new one.",
+    "code_attempts_exceeded": "Too many wrong tries. Ask for a new code.",
+    "too_many_codes_one": "You've asked for several codes. You can ask again in {{count}} minute.",
+    "too_many_codes_other": "You've asked for several codes. You can ask again in {{count}} minutes.",
+    "rate_limited_one": "Too many tries. Try again in {{count}} minute.",
+    "rate_limited_other": "Too many tries. Try again in {{count}} minutes.",
+    "unreachable": "Can't reach the server. Check your internet connection and try again.",
+    "timeout": "The server took too long to answer. Try again.",
+    "unexpected": "Something went wrong on our side. Try again in a moment."
   }
 }

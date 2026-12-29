@@ -34,3 +34,25 @@ function utf8Length(character: string): number {
   if (point < 0x800) return 2;
   return point < 0x10000 ? 3 : 4;
 }
+
+export type NameProblem = "invalid_name";
+/** `code_incomplete` is ours: the API is only asked about six digits. */
+export type CodeProblem = "code_incomplete";
+
+const MAX_NAME_LENGTH = 100;
+const CODE_LENGTH = 6;
+
+export function checkName(name: string): NameProblem | undefined {
+  const characters = Array.from(name.trim());
+  const isControl = (c: string) => c < " " || (c >= "\u007f" && c <= "\u009f");
+  return characters.length > 0 && characters.length <= MAX_NAME_LENGTH && !characters.some(isControl) ? undefined : "invalid_name";
+}
+
+/** The digits of what was typed or pasted, so that "123 456" works too. */
+export function cleanCode(input: string): string {
+  return input.replace(/\D/g, "").slice(0, CODE_LENGTH);
+}
+
+export function checkCode(code: string): CodeProblem | undefined {
+  return code.length === CODE_LENGTH ? undefined : "code_incomplete";
+}

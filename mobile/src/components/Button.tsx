@@ -6,20 +6,30 @@ import { Text } from "./Text";
 interface Props {
   label: string;
   busy?: boolean;
+  /** Not possible right now, such as during a countdown. The label says why. */
+  disabled?: boolean;
+  /** `secondary` has an outline, `link` is only text. */
+  kind?: "primary" | "secondary" | "link";
   onPress: () => void;
 }
 
-export function Button({ label, busy = false, onPress }: Props) {
+export function Button({ label, busy = false, disabled = false, kind = "primary", onPress }: Props) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ busy, disabled: busy }}
-      disabled={busy}
+      accessibilityState={{ busy, disabled: busy || disabled }}
+      disabled={busy || disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, { backgroundColor: theme.primary, opacity: pressed || busy ? 0.7 : 1 }]}
+      style={({ pressed }) => [
+        styles.button,
+        kind === "primary" && { backgroundColor: theme.primary },
+        kind === "secondary" && { borderWidth: 1, borderColor: theme.border },
+        kind === "link" && styles.link,
+        { opacity: pressed || busy ? 0.7 : 1 },
+      ]}
     >
-      <Text color="onPrimary" bold>
+      <Text color={disabled ? "textMuted" : kind === "primary" ? "onPrimary" : "primary"} bold>
         {label}
       </Text>
     </Pressable>
@@ -34,4 +44,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radius.sm,
   },
+  link: { paddingHorizontal: 0 },
 });

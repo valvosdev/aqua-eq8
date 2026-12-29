@@ -1,14 +1,18 @@
-import { spacing } from "@aqua-eq8/client";
+import { spacing, useAuth } from "@aqua-eq8/client";
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api } from "../api";
+import { Button } from "../components/Button";
 import { Message } from "../components/Message";
 import { Text } from "../components/Text";
 
 export default function StartScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
+  const { session } = useAuth();
   const health = useQuery({
     queryKey: ["health"],
     queryFn: () => api.health().then(() => true),
@@ -23,9 +27,10 @@ export default function StartScreen() {
           {t("app.name")}
         </Text>
         <Text size="xl" bold accessibilityRole="header">
-          {t("start.title")}
+          {session ? t("start.welcome", { name: session.user.name }) : t("start.title")}
         </Text>
-        <Text>{t("start.body")}</Text>
+        <Text>{session ? t("start.signedInAs", { email: session.user.email }) : t("start.body")}</Text>
+        {!session && <Button label={t("start.createAccount")} onPress={() => router.push("/sign-up")} />}
         {health.isError ? (
           <Message
             title={t("connection.failedTitle")}
