@@ -1,9 +1,9 @@
 import {
-  createDemoSource, DEMO_MODES, errorText, formatWhen, radius, spacing, useDashboard,
+  DEMO_MODES, errorText, formatWhen, radius, spacing, useDashboard, useDashboardSource,
   type DashboardSnapshot, type DashboardSource, type DemoMode, type ZoneChange, type ZoneView,
 } from "@aqua-eq8/client";
 import { useRouter } from "expo-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AccessibilityInfo, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,19 +14,20 @@ import { Message } from "../../components/Message";
 import { Text } from "../../components/Text";
 import { ZoneTile } from "../../components/ZoneTile";
 import { useTheme } from "../../theme/useTheme";
+import { useVisible } from "../../useVisible";
 
-/** Where signed-in users land. The data is made up until the API can deliver it: only `createDemoSource` changes then. */
+/** Where signed-in users land. Development builds can show made-up data instead of the real garden. */
 export default function DashboardScreen() {
-  const [mode, setMode] = useState<DemoMode>("normal");
-  const source = useMemo(() => createDemoSource(mode), [mode]);
+  const [mode, setMode] = useState<DemoMode>();
+  const source = useDashboardSource(mode);
   return (
     <SafeAreaView style={styles.screen}>
-      <Garden key={mode} source={source} top={<Top mode={mode} onMode={setMode} />} />
+      <Garden key={mode ?? "real"} source={source} top={<Top mode={mode} onMode={setMode} />} />
     </SafeAreaView>
   );
 }
 
-function Top({ mode, onMode }: { mode: DemoMode; onMode: (mode: DemoMode) => void }) {
+function Top({ mode, onMode }: { mode?: DemoMode; onMode: (mode?: DemoMode) => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
@@ -41,14 +42,17 @@ function Top({ mode, onMode }: { mode: DemoMode; onMode: (mode: DemoMode) => voi
       <Text size="xl" bold accessibilityRole="header">
         {t("dashboard.title")}
       </Text>
-      <View style={styles.demo}>
-        <Text size="sm" bold style={[styles.badge, { borderColor: theme.textMuted }]}>
-          {t("demo.label")}
-        </Text>
-        <Text size="sm">{t("demo.body")}</Text>
-      </View>
+      {mode && (
+        <View style={styles.demo}>
+          <Text size="sm" bold style={[styles.badge, { borderColor: theme.textMuted }]}>
+            {t("demo.label")}
+          </Text>
+          <Text size="sm">{t("demo.body")}</Text>
+        </View>
+      )}
       {__DEV__ && (
         <View style={styles.demo} accessibilityLabel={t("demo.state")}>
+          <Button kind="link" label={t("demo.modes.off")} disabled={!mode} onPress={() => onMode()} />
           {DEMO_MODES.map((each) => (
             <Button key={each} kind="link" label={t(`demo.modes.${each}`)} disabled={each === mode} onPress={() => onMode(each)} />
           ))}
@@ -65,10 +69,11 @@ function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
     AccessibilityInfo.announceForAccessibility(
       changes.map(({ zone, status }) => t("zone.changed", { zone, status: t(`zone.status.${status}`) })).join(". "),
     );
-  const garden = useDashboard(source, say);
+  const garden = useDashboard(source, say, useVisible());
   const [choosing, setChoosing] = useState<ZoneView>();
-  const { snapshot, error, zones } = garden;
+  const { snapshot, error, zones, current, canStop } = garden;
   const device = error ? undefined : snapshot?.device;
+  const whyNot = device?.online === false ? t("dashboard.offlineNote") : t("dashboard.staleNote");
 
   return (
     <>
@@ -100,15 +105,33 @@ function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
                 <View
                   style={[
                     styles.dot,
-                    { borderColor: device.online ? theme.primary : theme.textMuted, backgroundColor: device.online ? theme.primary : "transparent" },
+                    { borderColor: current ? theme.primary : theme.textMuted, backgroundColor: current ? theme.primary : "transparent" },
                   ]}
                 />
-                <Text color={device.online ? "text" : "textMuted"}>{device.online ? t("dashboard.online") : t("dashboard.offline")}</Text>
+                <Text color={current ? "text" : "textMuted"} style={styles.words}>
+                  {device.online === false
+                    ? t("dashboard.offline")
+                    : !snapshot.live
+                      ? t("dashboard.stale", { when: formatWhen(t, snapshot.updatedAt) })
+                      : device.online
+                        ? t("dashboard.online")
+                        : t("dashboard.live")}
+                </Text>
               </View>
+              {/* A controller that doesn't say whether it is online: then its last report is all there is to know. */}
+              {device.online === null && (
+                <Text size="sm" color="textMuted">
+                  {!snapshot.live
+                    ? t("dashboard.staleNote")
+                    : device.lastSeenAt
+                      ? t("dashboard.lastReport", { when: formatWhen(t, device.lastSeenAt) })
+                      : t("dashboard.noReport")}
+                </Text>
+              )}
             </View>
-            {!device.online && (
+            {device.online === false && (
               <Card>
-                <Text bold>{t("dashboard.lastSeen", { when: formatWhen(t, device.lastSeenAt) })}</Text>
+                {device.lastSeenAt && <Text bold>{t("dashboard.lastSeen", { when: formatWhen(t, device.lastSeenAt) })}</Text>}
                 <Text>{t("dashboard.offlineNote")}</Text>
               </Card>
             )}
@@ -117,7 +140,9 @@ function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
                 <ZoneTile
                   key={zone.number}
                   zone={zone}
-                  online={device.online}
+                  current={current}
+                  canStop={canStop}
+                  whyNot={whyNot}
                   onStart={() => setChoosing(zone)}
                   onStop={() => void garden.stop(zone.number)}
                 />
@@ -134,10 +159,10 @@ function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
           <Button
             kind="danger"
             label={garden.stoppingAll ? t("dashboard.stoppingAll") : t("dashboard.stopAll")}
-            accessibilityHint={device.online ? undefined : t("dashboard.offlineNote")}
+            accessibilityHint={canStop ? undefined : whyNot}
             wide
             busy={garden.stoppingAll}
-            disabled={!device.online}
+            disabled={!canStop}
             onPress={() => void garden.stopAll()}
           />
         </View>
@@ -157,33 +182,37 @@ function Later({ snapshot: { nextRun, activity, zones } }: { snapshot: Dashboard
   const { t } = useTranslation();
   return (
     <>
-      <Card>
-        <Text size="lg" bold accessibilityRole="header">
-          {t("dashboard.nextRun")}
-        </Text>
-        {nextRun ? (
-          <>
-            <Text bold>{formatWhen(t, nextRun.startsAt)}</Text>
-            <Text>{nextRun.scheduleName}</Text>
-          </>
-        ) : (
-          <Text color="textMuted">{t("dashboard.noNextRun")}</Text>
-        )}
-      </Card>
-      <Card>
-        <Text size="lg" bold accessibilityRole="header">
-          {t("dashboard.activity")}
-        </Text>
-        {activity.length === 0 && <Text color="textMuted">{t("dashboard.noActivity")}</Text>}
-        {activity.map((entry) => (
-          <View key={entry.id} accessible>
-            <Text>{t(`activity.${entry.kind}`, { zone: zones.find((zone) => zone.number === entry.zoneNumber)?.name })}</Text>
-            <Text size="sm" color="textMuted">
-              {t("activity.detail", { when: formatWhen(t, entry.at), source: t(`activity.source.${entry.source}`) })}
-            </Text>
-          </View>
-        ))}
-      </Card>
+      {nextRun !== undefined && (
+        <Card>
+          <Text size="lg" bold accessibilityRole="header">
+            {t("dashboard.nextRun")}
+          </Text>
+          {nextRun ? (
+            <>
+              <Text bold>{formatWhen(t, nextRun.startsAt)}</Text>
+              <Text>{nextRun.scheduleName}</Text>
+            </>
+          ) : (
+            <Text color="textMuted">{t("dashboard.noNextRun")}</Text>
+          )}
+        </Card>
+      )}
+      {activity && (
+        <Card>
+          <Text size="lg" bold accessibilityRole="header">
+            {t("dashboard.activity")}
+          </Text>
+          {activity.length === 0 && <Text color="textMuted">{t("dashboard.noActivity")}</Text>}
+          {activity.map((entry) => (
+            <View key={entry.id} accessible>
+              <Text>{t(`activity.${entry.kind}`, { zone: zones.find((zone) => zone.number === entry.zoneNumber)?.name })}</Text>
+              <Text size="sm" color="textMuted">
+                {t("activity.detail", { when: formatWhen(t, entry.at), source: t(`activity.source.${entry.source}`) })}
+              </Text>
+            </View>
+          ))}
+        </Card>
+      )}
     </>
   );
 }
@@ -228,6 +257,7 @@ const styles = StyleSheet.create({
   demo: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: spacing.md },
   badge: { paddingHorizontal: spacing.sm, borderWidth: 1, borderRadius: radius.sm },
   online: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  words: { flexShrink: 1 },
   dot: { width: 10, height: 10, borderWidth: 2, borderRadius: 5 },
   gridRow: { flexDirection: "row", gap: spacing.md },
   card: { gap: spacing.sm, padding: spacing.md, borderWidth: 1, borderRadius: radius.md },

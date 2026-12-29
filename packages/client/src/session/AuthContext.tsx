@@ -18,6 +18,8 @@ export interface PendingStorage {
 }
 
 interface Auth {
+  /** For calls as the signed-in user. */
+  sessions: SessionManager;
   state: SessionState;
   session: Session | undefined;
   pending: PendingSignUp | undefined;
@@ -72,6 +74,7 @@ export function AuthProvider({ sessions, storage, children }: Props) {
 
   const auth = useMemo<Auth>(
     () => ({
+      sessions,
       state,
       session: state.status === "signedIn" ? state.session : undefined,
       pending,

@@ -7,25 +7,33 @@ import { Text } from "./Text";
 
 interface Props {
   zone: ZoneView;
-  online: boolean;
+  /** False: the state is only the last known one, and the zone can't be started. */
+  current: boolean;
+  canStop: boolean;
+  /** For screen readers: why the button is disabled. */
+  whyNot: string;
   onStart: () => void;
   onStop: () => void;
 }
 
-export function ZoneTile({ zone, online, onStart, onStop }: Props) {
+export function ZoneTile({ zone, current, canStop, whyNot, onStart, onStop }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const seconds = useCountdown(zone.endsAt ? Date.parse(zone.endsAt) : 0);
   const status = t(`zone.status.${zone.status}`);
   const running = zone.state !== "off";
-  const wet = online && zone.status === "on";
+  const number = t("zone.number", { number: zone.number });
+  const enabled = running ? canStop : current;
+  const wet = current && zone.status === "on";
   const busy = zone.status === "starting" || zone.status === "stopping";
   return (
     <View style={[styles.tile, { backgroundColor: theme.surface, borderColor: wet ? theme.water : theme.border }]}>
       <View style={styles.top}>
-        <Text size="sm" color="textMuted">
-          {t("zone.number", { number: zone.number })}
-        </Text>
+        {zone.name !== number && (
+          <Text size="sm" color="textMuted">
+            {number}
+          </Text>
+        )}
         {zone.isMaster && (
           <Text size="sm" bold>
             {t("zone.master")}
@@ -44,7 +52,7 @@ export function ZoneTile({ zone, online, onStart, onStop }: Props) {
           ]}
         />
         <Text bold color={wet ? "water" : "text"} style={styles.word}>
-          {online ? status : t("zone.lastKnown", { status })}
+          {current || zone.state === "unknown" ? status : t("zone.lastKnown", { status })}
         </Text>
       </View>
       {zone.isMaster && (
@@ -52,10 +60,10 @@ export function ZoneTile({ zone, online, onStart, onStop }: Props) {
           {t("zone.masterNote")}
         </Text>
       )}
-      {/* No countdown while offline: nobody knows whether the water still runs. */}
+      {/* No countdown for an old state: nobody knows whether the water still runs. */}
       {wet && !zone.isMaster && (
         <Text size="sm" color="textMuted" style={styles.tabular}>
-          {t("zone.timeLeft", { time: formatCountdown(seconds) })}
+          {zone.endsAt ? t("zone.timeLeft", { time: formatCountdown(seconds) }) : t("zone.noEnd")}
         </Text>
       )}
       {zone.failure !== undefined && (
@@ -70,9 +78,9 @@ export function ZoneTile({ zone, online, onStart, onStop }: Props) {
             wide
             label={running ? t("zone.stop") : t("zone.start")}
             accessibilityLabel={running ? t("zone.stopNamed", { zone: zone.name }) : t("zone.startNamed", { zone: zone.name })}
-            accessibilityHint={online ? undefined : t("dashboard.offlineNote")}
+            accessibilityHint={enabled ? undefined : whyNot}
             busy={busy}
-            disabled={!online}
+            disabled={!enabled}
             onPress={running ? onStop : onStart}
           />
         </View>

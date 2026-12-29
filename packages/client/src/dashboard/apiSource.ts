@@ -1,0 +1,156 @@
+import { ApiError } from "../api/error";
+import { createLiveUpdates, toCommand, toDevice, type Command, type Device } from "../realtime/liveUpdates";
+import type { SessionManager } from "../session/manager";
+import type { DashboardSnapshot, DashboardSource } from "./source";
+
+/** How often to ask for a command's result, in case live updates don't bring it. */
+const ASK_MS = 2_000;
+/** After this many failed questions in a row the server counts as unreachable. */
+const MAX_FAILED = 3;
+/** The API settles a command after 5 seconds and the master delay, which is a minute at most. */
+const GIVE_UP_MS = 90_000;
+/** How many results to remember. One can arrive before the answer that names the command. */
+const REMEMBERED = 20;
+
+interface Listener {
+  onChange: (snapshot: DashboardSnapshot) => void;
+  onError: (error: Error) => void;
+}
+
+/** The signed-in user's first controller, through the API. It is connected while someone listens. */
+export function createApiSource({ request, open }: Pick<SessionManager, "request" | "open">): DashboardSource {
+  /** Undefined: nothing has arrived yet. */
+  let devices: Device[] | undefined;
+  let isLive = false;
+  let heardAt = 0;
+  const listeners = new Set<Listener>();
+  const settled = new Map<string, Command>();
+  const waiting = new Map<string, () => void>();
+
+  function snapshot(known: Device[]): DashboardSnapshot {
+    const device = known[0];
+    return {
+      device: device ? { id: device.id, name: device.name, online: null, lastSeenAt: device.lastSeenAt } : null,
+      // The firmware says nothing when the master valve opens or closes. "Off" would be wrong while another zone runs.
+      zones: device?.zones.map((zone) => (zone.isMaster ? { ...zone, state: "unknown" } : zone)) ?? [],
+      live: isLive,
+      updatedAt: new Date(heardAt).toISOString(),
+    };
+  }
+
+  function publish() {
+    if (!devices) return;
+    const current = snapshot(devices);
+    listeners.forEach((listener) => listener.onChange(current));
+  }
+
+  function remember(command: Command) {
+    settled.set(command.id, command);
+    if (settled.size > REMEMBERED) settled.delete(settled.keys().next().value!);
+    waiting.get(command.id)?.();
+  }
+
+  const updates = createLiveUpdates({
+    open,
+    handlers: {
+      onSnapshot(next) {
+        devices = next;
+        isLive = true;
+        heardAt = Date.now();
+        publish();
+      },
+      onDevice(device) {
+        const known = devices ?? [];
+        devices = known.some(({ id }) => id === device.id) ? known.map((each) => (each.id === device.id ? device : each)) : [...known, device];
+        heardAt = Date.now();
+        publish();
+      },
+      onCommand(command) {
+        if (isSettled(command)) remember(command);
+      },
+      onLive(next, at) {
+        if (isLive === next) return;
+        isLive = next;
+        heardAt = at;
+        publish();
+      },
+      onFailure(error) {
+        // Later failures only make the known state old, which `live` says.
+        if (!devices) listeners.forEach((listener) => listener.onError(error instanceof Error ? error : new ApiError("unexpected")));
+      },
+    },
+  });
+
+  /** Waits for live updates to name the result, but not for long. */
+  function news(id: string) {
+    return new Promise<void>((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        waiting.delete(id);
+        resolve();
+      };
+      const timer = setTimeout(finish, ASK_MS);
+      waiting.set(id, finish);
+    });
+  }
+
+  async function result(command: Command): Promise<Command> {
+    const begun = Date.now();
+    let current = command;
+    let failed = 0;
+    while (!isSettled(current)) {
+      if (!settled.has(command.id)) await news(command.id);
+      const heard = settled.get(command.id);
+      if (heard) return heard;
+      try {
+        current = toCommand(await request("GET", `/api/v1/commands/${command.id}`));
+        failed = 0;
+      } catch (error) {
+        if (++failed >= MAX_FAILED || (error instanceof ApiError && error.code === "invalid_session")) throw error;
+      }
+      if (!isSettled(current) && Date.now() - begun > GIVE_UP_MS) throw new ApiError("device_no_answer");
+    }
+    if (!isLive) await reload();
+    return current;
+  }
+
+  /** Reads the state once, when live updates can't bring it. */
+  async function reload() {
+    try {
+      const body = await request<{ devices: unknown[] }>("GET", "/api/v1/devices");
+      if (isLive) return; // they are back, and newer
+      devices = body.devices.map(toDevice);
+      heardAt = Date.now();
+      publish();
+    } catch {
+      // The command has its result all the same, and what is shown is marked as old.
+    }
+  }
+
+  async function command(path: string, body?: object) {
+    const device = devices?.[0];
+    if (!device) throw new ApiError("device_not_found", 404);
+    const { status, reason, kind } = await result(toCommand(await request("POST", `/api/v1/devices/${device.id}${path}`, body)));
+    // Whoever stopped a zone while it was starting wanted just that.
+    if (status === "done" || (kind === "on" && reason === "superseded")) return;
+    throw new ApiError(reason === "broker_unavailable" ? reason : "device_no_answer");
+  }
+
+  return {
+    subscribe(onChange, onError) {
+      const listener = { onChange, onError };
+      listeners.add(listener);
+      if (devices) onChange(snapshot(devices)); // old until the connection stands
+      updates.start();
+      return () => {
+        listeners.delete(listener);
+        if (listeners.size === 0) updates.stop();
+      };
+    },
+    startZone: (zone, seconds) => command(`/zones/${zone}/commands`, { action: "on", seconds }),
+    stopZone: (zone) => command(`/zones/${zone}/commands`, { action: "off" }),
+    stopAll: () => command("/stop"),
+  };
+}
+
+const isSettled = ({ status }: Command) => status === "done" || status === "failed";

@@ -1,5 +1,5 @@
-/** `waiting`: the master valve is opening first. */
-export type ZoneState = "off" | "waiting" | "on";
+/** `waiting`: the master valve is opening first. `unknown`: the controller doesn't report it. */
+export type ZoneState = "off" | "waiting" | "on" | "unknown";
 
 export interface Zone {
   /** 1 to 8. */
@@ -9,7 +9,7 @@ export interface Zone {
   state: ZoneState;
   /** Opens by itself while another zone needs water, and can't be started alone. */
   isMaster: boolean;
-  /** UTC. */
+  /** UTC. Null too for a zone that a button or a schedule opened. */
   endsAt: string | null;
 }
 
@@ -22,15 +22,27 @@ export interface Activity {
 }
 
 export interface DashboardSnapshot {
-  device: { id: string; name: string; online: boolean; lastSeenAt: string } | null;
+  device: {
+    id: string;
+    name: string;
+    /** Null: the controller doesn't report it. */
+    online: boolean | null;
+    /** Null: it never reported anything. */
+    lastSeenAt: string | null;
+  } | null;
+  /** False: changes don't arrive at the moment, so this may be old. */
+  live: boolean;
+  /** When the server was last heard. */
+  updatedAt: string;
   zones: Zone[];
-  nextRun: { scheduleName: string; startsAt: string } | null;
-  /** Newest first. */
-  activity: Activity[];
+  /** Null: nothing is scheduled. Left out: unknown. */
+  nextRun?: { scheduleName: string; startsAt: string } | null;
+  /** Newest first. Left out: unknown. */
+  activity?: Activity[];
 }
 
 /**
- * Where the dashboard gets its data and sends its commands. The demo is one; the API will be another.
+ * Where the dashboard gets its data and sends its commands. The API is one, the demo another.
  * A command resolves once the device has answered, after the snapshot that shows the result. It rejects if no answer comes.
  */
 export interface DashboardSource {

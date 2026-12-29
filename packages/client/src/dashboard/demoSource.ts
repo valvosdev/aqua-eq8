@@ -55,13 +55,15 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
   }
 
   function snapshot(): DashboardSnapshot {
-    if (mode === "empty") return { device: null, zones: [], nextRun: null, activity: [] };
+    const now = { live: true, updatedAt: at(Date.now()) };
+    if (mode === "empty") return { ...now, device: null, zones: [], nextRun: null, activity: [] };
     const tomorrow = new Date(created);
     tomorrow.setDate(tomorrow.getDate() + 1);
     tomorrow.setHours(6, 0, 0, 0);
     const state = (zone: DemoZone): Zone["state"] => (zone.endsAt ? "on" : zone.opensAt ? "waiting" : "off");
     const busy = others.some((zone) => state(zone) !== "off");
     return {
+      ...now,
       device: { id: "demo", name: "Home garden", online, lastSeenAt: at(online ? Date.now() : created - 3 * MINUTE) },
       zones: zones.map((zone) => ({
         number: zone.number,

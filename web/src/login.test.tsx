@@ -17,6 +17,7 @@ beforeEach(() => {
     if (!server.online) throw new TypeError("Failed to fetch");
     if (url.endsWith("/health")) return new Response("{}");
     const path = url.split("/").pop()!;
+    if (path === "stream") return new Response("{}", { status: 503 }); // the dashboard's own business
     server.calls.push(path);
     const { status, body } = server.answers[path]!;
     return new Response(body ? JSON.stringify(body) : null, { status });

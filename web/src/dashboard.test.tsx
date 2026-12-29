@@ -21,11 +21,11 @@ const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const button = (name: string) => screen.getByRole("button", { name });
 const tile = (name: string) => within(screen.getByRole("heading", { name, level: 3 }).closest("li")!);
 
-async function open(state?: string) {
+async function open(state = "normal") {
   window.history.replaceState(null, "", "/dashboard");
   render(<App />);
   await screen.findByRole("heading", { name: "Your garden" });
-  if (state) await user.selectOptions(screen.getByLabelText("Demo state"), state);
+  await user.selectOptions(screen.getByLabelText("Demo state"), state);
   await pass(450);
 }
 
@@ -141,4 +141,141 @@ test("empty, loading and error", async () => {
   expect(screen.queryByRole("alert")).toBeNull();
   await pass(450);
   expect(screen.getByRole("alert")).toBeVisible();
+});
+
+/** The API: one stream at a time, and answers by path. */
+function realServer() {
+  let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
+  const server = { down: false, opened: 0, open: 0, posts: [] as unknown[], result: "sent" };
+  const command = () => ({ id: "c", device_id: "d", kind: "on", zone_number: 3, status: server.result, reason: null });
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const json = (body: unknown) => new Response(JSON.stringify(body));
+    if (url === "/config.json") return json({ apiUrl: "https://api.test" });
+    if (server.down) throw new TypeError("no network");
+    if (url.endsWith("/stream")) {
+      server.opened++;
+      server.open++;
+      const body = new ReadableStream<Uint8Array>({ start: (controller) => void (stream = controller) });
+      init!.signal!.addEventListener("abort", () => server.open--, { once: true });
+      return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
+    }
+    if (init?.method === "POST" && url.includes("/devices/")) {
+      server.posts.push([url.replace("https://api.test/api/v1", ""), init.body && JSON.parse(init.body as string)]);
+      return new Response(JSON.stringify(command()), { status: 202 });
+    }
+    return json(url.includes("/commands/") ? command() : session);
+  });
+  const send = (event: string, data: object) =>
+    act(async () => {
+      stream!.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+      await vi.advanceTimersByTimeAsync(10);
+    });
+  const device = (state = "off", ends_at: string | null = null) => ({
+    id: "d", name: "Back garden", last_seen_at: new Date().toISOString(),
+    zones: [1, 2, 3].map((number) => ({
+      number, name: `Zone ${number}`, state: number === 3 ? state : "off", is_master: number === 1, ends_at: number === 3 ? ends_at : null, max_seconds: 3600,
+    })),
+  });
+  const drop = () =>
+    act(async () => {
+      server.down = true;
+      stream!.error(new Error("gone"));
+      await vi.advanceTimersByTimeAsync(10);
+    });
+  const visit = async () => {
+    window.history.replaceState(null, "", "/dashboard");
+    render(<App />);
+    await screen.findByRole("heading", { name: "Your garden" });
+    await pass(10);
+  };
+  return { server, send, device, drop, visit, command };
+}
+
+test("real data: start, on with the time left, off", async () => {
+  const { server, send, device, visit, command } = realServer();
+  await visit();
+  expect(screen.getByTestId("placeholders")).toBeInTheDocument();
+  await send("snapshot", { devices: [device()] });
+  expect(screen.getByRole("heading", { name: "Back garden" })).toBeVisible();
+  expect(screen.getByText("Live")).toBeVisible();
+  expect(screen.getByText(/^Last report from the controller: Today, /)).toBeVisible();
+  for (const absent of ["Demo data", "Online", "Next run", "Recent activity"]) expect(screen.queryByText(absent)).toBeNull();
+
+  await user.click(button("Start Zone 3"));
+  await user.click(button("Start watering"));
+  expect(tile("Zone 3").getByText("Starting…")).toBeVisible();
+  expect(server.posts).toEqual([["/devices/d/zones/3/commands", { action: "on", seconds: 600 }]]);
+  await send("device", device("on", new Date(Date.now() + 600_000).toISOString()));
+  await send("command", { ...command(), status: "done" });
+  expect(tile("Zone 3").getByText("On")).toBeVisible();
+  expect(tile("Zone 1").getByText("State not reported")).toBeVisible();
+  expect(tile("Zone 3").getByText(/^(10:00|9:5\d) left$/)).toBeVisible();
+
+  await send("device", device("on")); // now opened by its button
+  expect(tile("Zone 3").getByText("Started at the controller")).toBeVisible();
+  await send("device", device());
+  expect(tile("Zone 3").getByText("Off")).toBeVisible();
+});
+
+test("real data: a lost connection leaves only stopping", async () => {
+  const { server, send, device, drop, visit } = realServer();
+  await visit();
+  await send("snapshot", { devices: [device("on", new Date(Date.now() + 600_000).toISOString())] });
+  await drop();
+  expect(screen.getByText(/^Reconnecting… Last updated: Today, /)).toBeVisible();
+  expect(tile("Zone 3").getByText("On (last known)")).toBeVisible();
+  expect(tile("Zone 3").queryByText(/left$/)).toBeNull();
+  expect(button("Start Zone 2")).toHaveAttribute("aria-disabled", "true");
+  expect(button("Start Zone 2")).toHaveAccessibleDescription(/once the connection is back/);
+  await user.click(button("Start Zone 2"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await user.click(button("Stop all"));
+  expect(screen.getByRole("alert")).toHaveTextContent("Can't reach the server");
+
+  server.down = false;
+  server.result = "done";
+  await user.click(button("Stop Zone 3"));
+  expect(server.posts).toEqual([["/devices/d/zones/3/commands", { action: "off" }]]);
+  await pass(2_000);
+  await send("snapshot", { devices: [device()] });
+  expect(screen.getByText("Live")).toBeVisible();
+  expect(button("Start Zone 2")).toHaveAttribute("aria-disabled", "false");
+});
+
+test("real data: a hidden tab holds no connection", async () => {
+  const { server, send, device, visit } = realServer();
+  await visit();
+  await send("snapshot", { devices: [] });
+  expect(screen.getByRole("heading", { name: "No controller yet" })).toBeVisible();
+  const visibility = vi.spyOn(document, "visibilityState", "get");
+  const turn = (state: DocumentVisibilityState) =>
+    act(async () => {
+      visibility.mockReturnValue(state);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(10);
+    });
+  await turn("hidden");
+  expect(server).toMatchObject({ opened: 1, open: 0 });
+  await turn("visible");
+  expect(server).toMatchObject({ opened: 2, open: 1 });
+  await send("snapshot", { devices: [device()] });
+  expect(screen.getByText("Live")).toBeVisible();
+  visibility.mockRestore();
+});
+
+test("real data: the first load fails, then the dashboard appears by itself", async () => {
+  const { server, send, device, visit } = realServer();
+  const working = globalThis.fetch;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (server.down && url.endsWith("/auth/refresh")) return new Response(JSON.stringify(session));
+    return working(url, init);
+  });
+  server.down = true;
+  await visit();
+  expect(screen.getByRole("alert")).toHaveTextContent("Can't load your garden");
+  server.down = false;
+  await pass(2_000);
+  await send("snapshot", { devices: [device()] });
+  expect(screen.getByRole("heading", { name: "Back garden" })).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
 });

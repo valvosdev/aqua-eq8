@@ -18,8 +18,11 @@ export interface ZoneChange {
 export const DURATIONS_MINUTES = [5, 10, 20, 30, 60] as const;
 export const DEFAULT_DURATION_MINUTES = 10;
 
-/** What the dashboard does, on mobile and web. `onZoneChange` is for screen readers. */
-export function useDashboard(source: DashboardSource, onZoneChange: (changes: ZoneChange[]) => void) {
+/**
+ * What the dashboard does, on mobile and web. `onZoneChange` is for screen readers. `visible`: nobody needs updates while the
+ * app is in the background.
+ */
+export function useDashboard(source: DashboardSource, onZoneChange: (changes: ZoneChange[]) => void, visible = true) {
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>();
   const [error, setError] = useState<Error>();
   const [attempt, setAttempt] = useState(0);
@@ -29,14 +32,13 @@ export function useDashboard(source: DashboardSource, onZoneChange: (changes: Zo
   /** Zone numbers with a command under way; 0 is "stop all". The state alone changes too late for a fast double tap. */
   const running = useRef(new Set<number>());
 
-  useEffect(
-    () =>
-      source.subscribe((next) => {
-        setSnapshot(next);
-        setError(undefined);
-      }, setError),
-    [source, attempt],
-  );
+  useEffect(() => {
+    if (!visible) return;
+    return source.subscribe((next) => {
+      setSnapshot(next);
+      setError(undefined);
+    }, setError);
+  }, [source, attempt, visible]);
 
   const retry = useCallback(() => {
     setError(undefined);
@@ -77,7 +79,7 @@ export function useDashboard(source: DashboardSource, onZoneChange: (changes: Zo
   const zones = (snapshot?.zones ?? []).map(
     (zone): ZoneView => ({
       ...zone,
-      status: pending[zone.number] ?? (all.busy && zone.state !== "off" ? "stopping" : zone.state),
+      status: pending[zone.number] ?? (all.busy && (zone.state === "on" || zone.state === "waiting") ? "stopping" : zone.state),
       failure: failures[zone.number],
     }),
   );
@@ -92,8 +94,13 @@ export function useDashboard(source: DashboardSource, onZoneChange: (changes: Zo
   const statuses = zones.map((zone) => zone.status).join();
   useEffect(() => tell(), [statuses]);
 
+  const reachable = snapshot?.device?.online !== false;
   return {
     snapshot,
+    /** What is shown is how it is now. Only then can a zone be started. */
+    current: reachable && snapshot?.live === true,
+    /** Stopping may be tried even when what is shown is old. */
+    canStop: reachable,
     error,
     retry,
     zones,

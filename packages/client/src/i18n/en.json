@@ -1,5 +1,7 @@
 {
-  "app": { "name": "Aqua:eq8" },
+  "app": {
+    "name": "Aqua:eq8"
+  },
   "start": {
     "title": "Your garden, watered",
     "body": "Open and close valves, and see what each zone is doing.",
@@ -21,7 +23,9 @@
     "title": "Page not found",
     "home": "Go to the start page"
   },
-  "common": { "back": "Back" },
+  "common": {
+    "back": "Back"
+  },
   "fields": {
     "name": "Name",
     "email": "Email",
@@ -76,7 +80,16 @@
     "invalid_credentials": "Email or password is incorrect.",
     "user_disabled": "This account is blocked. Contact whoever runs this server.",
     "device_no_answer": "The controller didn't answer. Try again.",
-    "device_offline": "The controller is offline."
+    "device_offline": "The controller is offline.",
+    "device_not_found": "This controller is no longer in your account.",
+    "zone_not_found": "This controller doesn't have that zone.",
+    "zone_already_on": "This zone is already on.",
+    "zone_starting": "This zone is already starting.",
+    "zone_is_master": "The master valve opens by itself when a zone needs water.",
+    "invalid_duration": "This zone can't run that long. Choose a shorter time.",
+    "not_allowed": "You can look at this garden, but not start or stop zones.",
+    "device_busy": "Too many commands at once. Try again in a moment.",
+    "broker_unavailable": "The server can't reach the controller at the moment. Try again. The buttons on the controller keep working."
   },
   "signIn": {
     "title": "Sign in",
@@ -126,14 +139,19 @@
     "offlineNote": "Zones can't be switched from here until the controller is back online. Its buttons keep working.",
     "failedTitle": "Can't load your garden",
     "emptyTitle": "No controller yet",
-    "emptyBody": "Connect an Aqua:eq8 controller and its zones appear here. You'll add it from the phone app.",
+    "emptyBody": "Connect an Aqua:eq8 controller and its zones appear here. You can't add one in the app yet: whoever runs this server can do it.",
     "stopAll": "Stop all",
     "stoppingAll": "Stopping…",
     "zones": "Zones",
     "nextRun": "Next run",
     "noNextRun": "Nothing scheduled",
     "activity": "Recent activity",
-    "noActivity": "Nothing yet"
+    "noActivity": "Nothing yet",
+    "live": "Live",
+    "stale": "Reconnecting… Last updated: {{when}}",
+    "staleNote": "You can start zones again once the connection is back. You can still try to stop them.",
+    "lastReport": "Last report from the controller: {{when}}",
+    "noReport": "The controller hasn't reported anything yet."
   },
   "zone": {
     "number": "Zone {{number}}",
@@ -151,8 +169,10 @@
       "starting": "Starting…",
       "waiting": "Opening master valve",
       "on": "On",
-      "stopping": "Stopping…"
-    }
+      "stopping": "Stopping…",
+      "unknown": "State not reported"
+    },
+    "noEnd": "Started at the controller"
   },
   "duration": {
     "title": "Water {{zone}}",
@@ -182,6 +202,7 @@
     "body": "Nothing here moves a real valve.",
     "state": "Demo state",
     "modes": {
+      "off": "Real data",
       "normal": "Normal",
       "offline": "Offline",
       "failing": "No answer",

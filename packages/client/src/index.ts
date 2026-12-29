@@ -3,6 +3,8 @@ export { ApiError } from "./api/error";
 export { register, resendCode, verifyEmail, type Registration, type SignUpInput } from "./api/registration";
 export { login, type Session } from "./api/session";
 export { createDemoSource, DEMO_MODES, type DemoMode } from "./dashboard/demoSource";
+export { createApiSource } from "./dashboard/apiSource";
+export { useDashboardSource } from "./dashboard/useDashboardSource";
 export type { Activity, DashboardSnapshot, DashboardSource, Zone, ZoneState } from "./dashboard/source";
 export {
   DEFAULT_DURATION_MINUTES, DURATIONS_MINUTES, useDashboard,

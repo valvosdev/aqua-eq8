@@ -42,8 +42,10 @@ export interface LiveHandlers {
   /** One device's whole state. */
   onDevice: (device: Device) => void;
   onCommand: (command: Command) => void;
-  /** False: what is shown may be old. True: a snapshot has just come. */
-  onLive: (live: boolean) => void;
+  /** False: what is shown may be old. True: a snapshot has just come. `heardAt`: when the server last sent anything. */
+  onLive: (live: boolean, heardAt: number) => void;
+  /** A connection failed. Another try follows by itself. */
+  onFailure?: (error: unknown) => void;
 }
 
 export type LiveUpdates = ReturnType<typeof createLiveUpdates>;
@@ -69,11 +71,12 @@ interface Options {
 export function createLiveUpdates({ open, handlers, random = Math.random }: Options) {
   let running: AbortController | undefined;
   let live = false;
+  let heardAt = 0;
 
   function setLive(next: boolean) {
     if (live === next) return;
     live = next;
-    handlers.onLive(next);
+    handlers.onLive(next, heardAt);
   }
 
   function handle(name: string, data: string) {
@@ -107,6 +110,7 @@ export function createLiveUpdates({ open, handlers, random = Math.random }: Opti
         silence = setTimeout(stop, SILENCE_MS);
         const { done, value } = await Promise.race([reader.read(), aborted]);
         if (done) return;
+        heardAt = Date.now();
         for (const event of read(decoder.decode(value, { stream: true }))) {
           if (signal.aborted) return;
           handle(event.name, event.data);
@@ -125,6 +129,7 @@ export function createLiveUpdates({ open, handlers, random = Math.random }: Opti
     while (!signal.aborted) {
       const begun = Date.now();
       let clean = false;
+      let failure: unknown = new ApiError("unreachable");
       try {
         await follow(signal);
         clean = true;
@@ -135,6 +140,7 @@ export function createLiveUpdates({ open, handlers, random = Math.random }: Opti
           running = undefined; // nobody is signed in: the next start, after signing in, begins anew
           return;
         }
+        failure = error;
       }
       if (signal.aborted) return;
       const good = Date.now() - begun >= GOOD_MS;
@@ -142,6 +148,8 @@ export function createLiveUpdates({ open, handlers, random = Math.random }: Opti
       // The server ends every stream after ten minutes. That is no lost connection, so nothing is shown as old.
       if (clean && good) continue;
       setLive(false);
+      handlers.onFailure?.(failure);
+      if (signal.aborted) return;
       const wait = Math.min(LONGEST_WAIT_MS, FIRST_WAIT_MS * 2 ** failures++);
       await pause(wait * (0.75 + random() / 2), signal);
     }
@@ -175,7 +183,7 @@ function pause(ms: number, signal: AbortSignal) {
 }
 
 // `any` is the JSON the API sends.
-const toDevice = (d: any): Device => ({
+export const toDevice = (d: any): Device => ({
   id: d.id,
   name: d.name,
   lastSeenAt: d.last_seen_at,
@@ -184,7 +192,7 @@ const toDevice = (d: any): Device => ({
   })),
 });
 
-const toCommand = (c: any): Command => ({
+export const toCommand = (c: any): Command => ({
   id: c.id,
   deviceId: c.device_id,
   kind: c.kind,

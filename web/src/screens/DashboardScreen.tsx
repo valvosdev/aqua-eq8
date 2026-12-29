@@ -1,17 +1,19 @@
 import {
-  createDemoSource, DEFAULT_DURATION_MINUTES, DEMO_MODES, DURATIONS_MINUTES, errorText, formatCountdown, formatWhen, useCountdown, useDashboard,
+  DEFAULT_DURATION_MINUTES, DEMO_MODES, DURATIONS_MINUTES, errorText, formatCountdown, formatWhen, useCountdown, useDashboard,
+  useDashboardSource,
   type DashboardSnapshot, type DashboardSource, type DemoMode, type ZoneChange, type ZoneView,
 } from "@aqua-eq8/client";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Message } from "../components/Message";
+import { useVisible } from "../useVisible";
 
-/** Where signed-in users land. The data is made up until the API can deliver it: only `createDemoSource` changes then. */
+/** Where signed-in users land. Development builds can show made-up data instead of the real garden. */
 export function DashboardScreen() {
   const { t } = useTranslation();
-  const [mode, setMode] = useState<DemoMode>("normal");
-  const source = useMemo(() => createDemoSource(mode), [mode]);
+  const [mode, setMode] = useState<DemoMode>();
+  const source = useDashboardSource(mode);
   return (
     <main className="page wide">
       <header className="topbar">
@@ -21,14 +23,17 @@ export function DashboardScreen() {
         </Link>
       </header>
       <h1>{t("dashboard.title")}</h1>
-      <div className="demo">
-        <p>
-          <strong className="badge">{t("demo.label")}</strong> {t("demo.body")}
-        </p>
-        {import.meta.env.DEV && (
+      {import.meta.env.DEV && (
+        <div className="demo">
+          {mode && (
+            <p>
+              <strong className="badge">{t("demo.label")}</strong> {t("demo.body")}
+            </p>
+          )}
           <label>
             {t("demo.state")}{" "}
-            <select value={mode} onChange={(event) => setMode(event.target.value as DemoMode)}>
+            <select value={mode ?? ""} onChange={(event) => setMode((event.target.value || undefined) as DemoMode | undefined)}>
+              <option value="">{t("demo.modes.off")}</option>
               {DEMO_MODES.map((each) => (
                 <option key={each} value={each}>
                   {t(`demo.modes.${each}`)}
@@ -36,9 +41,9 @@ export function DashboardScreen() {
               ))}
             </select>
           </label>
-        )}
-      </div>
-      <Garden key={mode} source={source} />
+        </div>
+      )}
+      <Garden key={mode ?? "real"} source={source} />
     </main>
   );
 }
@@ -48,9 +53,9 @@ function Garden({ source }: { source: DashboardSource }) {
   const [said, setSaid] = useState("");
   const say = (changes: ZoneChange[]) =>
     setSaid(changes.map(({ zone, status }) => t("zone.changed", { zone, status: t(`zone.status.${status}`) })).join(". "));
-  const garden = useDashboard(source, say);
+  const garden = useDashboard(source, say, useVisible());
   const [choosing, setChoosing] = useState<ZoneView>();
-  const { snapshot, error, zones } = garden;
+  const { snapshot, error, zones, current, canStop } = garden;
 
   if (error) {
     return (
@@ -71,6 +76,8 @@ function Garden({ source }: { source: DashboardSource }) {
     );
   }
   const { name, online, lastSeenAt } = snapshot.device;
+  const offline = online === false;
+  const hasAside = snapshot.nextRun !== undefined || snapshot.activity !== undefined;
   return (
     <>
       <p role="status" className="sr-only">
@@ -79,17 +86,33 @@ function Garden({ source }: { source: DashboardSource }) {
       <section className="device" aria-label={name}>
         <div>
           <h2>{name}</h2>
-          <p className={online ? "online" : "muted"}>
+          <p className={current ? "online" : "muted"}>
             <span className="dot" aria-hidden="true" />
-            {online ? t("dashboard.online") : t("dashboard.offline")}
+            {offline
+              ? t("dashboard.offline")
+              : !snapshot.live
+                ? t("dashboard.stale", { when: formatWhen(t, snapshot.updatedAt) })
+                : online
+                  ? t("dashboard.online")
+                  : t("dashboard.live")}
           </p>
+          {/* A controller that doesn't say whether it is online: then its last report is all there is to know. */}
+          {online === null && (
+            <p className="muted small" id={snapshot.live ? undefined : "why-not"}>
+              {!snapshot.live
+                ? t("dashboard.staleNote")
+                : lastSeenAt
+                  ? t("dashboard.lastReport", { when: formatWhen(t, lastSeenAt) })
+                  : t("dashboard.noReport")}
+            </p>
+          )}
         </div>
         <button
           type="button"
           className="button danger"
-          aria-disabled={!online || garden.stoppingAll}
-          aria-describedby={online ? undefined : "offline-note"}
-          onClick={() => online && void garden.stopAll()}
+          aria-disabled={!canStop || garden.stoppingAll}
+          aria-describedby={canStop ? undefined : "why-not"}
+          onClick={() => canStop && void garden.stopAll()}
         >
           {garden.stoppingAll ? t("dashboard.stoppingAll") : t("dashboard.stopAll")}
         </button>
@@ -99,15 +122,17 @@ function Garden({ source }: { source: DashboardSource }) {
           </p>
         )}
       </section>
-      {!online && (
-        <section className="message" id="offline-note">
-          <p>
-            <strong>{t("dashboard.lastSeen", { when: formatWhen(t, lastSeenAt) })}</strong>
-          </p>
+      {offline && (
+        <section className="message" id="why-not">
+          {lastSeenAt && (
+            <p>
+              <strong>{t("dashboard.lastSeen", { when: formatWhen(t, lastSeenAt) })}</strong>
+            </p>
+          )}
           <p>{t("dashboard.offlineNote")}</p>
         </section>
       )}
-      <div className="columns">
+      <div className={hasAside ? "columns" : undefined}>
         <section aria-labelledby="zones">
           <h2 id="zones">{t("dashboard.zones")}</h2>
           <ul className="zones">
@@ -115,14 +140,15 @@ function Garden({ source }: { source: DashboardSource }) {
               <ZoneTile
                 key={zone.number}
                 zone={zone}
-                online={online}
+                current={current}
+                canStop={canStop}
                 onStart={() => setChoosing(zone)}
                 onStop={() => void garden.stop(zone.number)}
               />
             ))}
           </ul>
         </section>
-        <Aside snapshot={snapshot} />
+        {hasAside && <Aside snapshot={snapshot} />}
       </div>
       {choosing && (
         <DurationDialog
@@ -137,31 +163,40 @@ function Garden({ source }: { source: DashboardSource }) {
 
 interface TileProps {
   zone: ZoneView;
-  online: boolean;
+  /** False: the state is only the last known one, and the zone can't be started. */
+  current: boolean;
+  canStop: boolean;
   onStart: () => void;
   onStop: () => void;
 }
 
-function ZoneTile({ zone, online, onStart, onStop }: TileProps) {
+function ZoneTile({ zone, current, canStop, onStart, onStop }: TileProps) {
   const { t } = useTranslation();
   const seconds = useCountdown(zone.endsAt ? Date.parse(zone.endsAt) : 0);
   const status = t(`zone.status.${zone.status}`);
   const running = zone.state !== "off";
   const busy = zone.status === "starting" || zone.status === "stopping";
+  const number = t("zone.number", { number: zone.number });
+  const named = zone.name !== number;
+  const enabled = running ? canStop : current;
   const label = running ? t("zone.stop") : t("zone.start");
   return (
-    <li className="zone" data-status={online ? zone.status : "unknown"}>
-      <p className="muted small">
-        {t("zone.number", { number: zone.number })} {zone.isMaster && <span className="badge">{t("zone.master")}</span>}
-      </p>
+    <li className="zone" data-status={current ? zone.status : "unknown"}>
+      {(named || zone.isMaster) && (
+        <p className="muted small">
+          {named && number} {zone.isMaster && <span className="badge">{t("zone.master")}</span>}
+        </p>
+      )}
       <h3>{zone.name}</h3>
       <p className="status">
         <span className="drop" aria-hidden="true" />
-        {online ? status : t("zone.lastKnown", { status })}
+        {current || zone.state === "unknown" ? status : t("zone.lastKnown", { status })}
       </p>
-      {/* No countdown while offline: nobody knows whether the water still runs. */}
+      {/* No countdown for an old state: nobody knows whether the water still runs. */}
       <p className="muted small tabular">
-        {zone.isMaster ? t("zone.masterNote") : online && zone.status === "on" && t("zone.timeLeft", { time: formatCountdown(seconds) })}
+        {zone.isMaster
+          ? t("zone.masterNote")
+          : current && zone.status === "on" && (zone.endsAt ? t("zone.timeLeft", { time: formatCountdown(seconds) }) : t("zone.noEnd"))}
       </p>
       {zone.failure !== undefined && (
         <p role="alert" className="failure small">
@@ -173,9 +208,9 @@ function ZoneTile({ zone, online, onStart, onStop }: TileProps) {
           type="button"
           className="button secondary"
           aria-label={running ? t("zone.stopNamed", { zone: zone.name }) : t("zone.startNamed", { zone: zone.name })}
-          aria-disabled={!online || busy}
-          aria-describedby={online ? undefined : "offline-note"}
-          onClick={() => online && !busy && (running ? onStop() : onStart())}
+          aria-disabled={!enabled || busy}
+          aria-describedby={enabled ? undefined : "why-not"}
+          onClick={() => enabled && !busy && (running ? onStop() : onStart())}
         >
           {label}
         </button>
@@ -188,33 +223,37 @@ function Aside({ snapshot: { nextRun, activity, zones } }: { snapshot: Dashboard
   const { t } = useTranslation();
   return (
     <div className="aside">
-      <section className="card">
-        <h2>{t("dashboard.nextRun")}</h2>
-        {nextRun ? (
-          <p>
-            <strong>{formatWhen(t, nextRun.startsAt)}</strong>
-            <br />
-            {nextRun.scheduleName}
-          </p>
-        ) : (
-          <p className="muted">{t("dashboard.noNextRun")}</p>
-        )}
-      </section>
-      <section className="card">
-        <h2>{t("dashboard.activity")}</h2>
-        {activity.length === 0 && <p className="muted">{t("dashboard.noActivity")}</p>}
-        <ul className="activity">
-          {activity.map((entry) => (
-            <li key={entry.id}>
-              {t(`activity.${entry.kind}`, { zone: zones.find((zone) => zone.number === entry.zoneNumber)?.name })}
+      {nextRun !== undefined && (
+        <section className="card">
+          <h2>{t("dashboard.nextRun")}</h2>
+          {nextRun ? (
+            <p>
+              <strong>{formatWhen(t, nextRun.startsAt)}</strong>
               <br />
-              <span className="muted small">
-                {t("activity.detail", { when: formatWhen(t, entry.at), source: t(`activity.source.${entry.source}`) })}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+              {nextRun.scheduleName}
+            </p>
+          ) : (
+            <p className="muted">{t("dashboard.noNextRun")}</p>
+          )}
+        </section>
+      )}
+      {activity && (
+        <section className="card">
+          <h2>{t("dashboard.activity")}</h2>
+          {activity.length === 0 && <p className="muted">{t("dashboard.noActivity")}</p>}
+          <ul className="activity">
+            {activity.map((entry) => (
+              <li key={entry.id}>
+                {t(`activity.${entry.kind}`, { zone: zones.find((zone) => zone.number === entry.zoneNumber)?.name })}
+                <br />
+                <span className="muted small">
+                  {t("activity.detail", { when: formatWhen(t, entry.at), source: t(`activity.source.${entry.source}`) })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
@@ -275,18 +314,14 @@ function Placeholders() {
       </p>
       <div aria-hidden="true" data-testid="placeholders">
         <div className="device">
-          <div className="placeholder" style={{ width: "10rem", height: "3.25rem" }} />
+          <div className="placeholder" style={{ width: "10rem", height: "4.5rem" }} />
         </div>
-        <div className="columns">
+        <div>
           <ul className="zones below-title">
             {Array.from({ length: 8 }, (_, i) => (
               <li key={i} className="zone placeholder" />
             ))}
           </ul>
-          <div className="aside">
-            <div className="card placeholder" style={{ height: "7rem" }} />
-            <div className="card placeholder" style={{ height: "16rem" }} />
-          </div>
         </div>
       </div>
     </>

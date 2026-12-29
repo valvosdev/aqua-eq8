@@ -1,8 +1,8 @@
 # Mobile and web architecture
 
 Legend: 🟢 exists today · 🟣 new, to be built. The two apps and the shared package exist 🟢, with the start,
-sign-up, confirm-email, sign-in, forgot-password, dashboard and account screens. The dashboard shows demo data. The shared code for
-live data exists 🟢, but no screen uses it yet. The other screens are 🟣.
+sign-up, confirm-email, sign-in, forgot-password, dashboard and account screens. The dashboard shows and switches the first
+controller of the account 🟢. The other screens are 🟣.
 
 ## Stack
 
@@ -31,7 +31,7 @@ packages/client/        shared TypeScript, no UI
 ├── signIn/             what the sign-in screen does
 ├── signUp/             what the sign-up and code screens do
 ├── realtime/           stream events, reconnect rules
-└── dashboard/          DashboardSource, its demo version, what the dashboard does; API version 🟣
+└── dashboard/          DashboardSource, its API and demo versions, what the dashboard does
 ```
 
 npm workspaces tie them together. **Screens are not shared**: a phone and a desktop need different layouts. Rules, types and calls
@@ -44,7 +44,7 @@ are shared, so the two apps can't disagree about them.
 | Sign up, confirm email | Yes | Yes | US-01 |
 | Sign in | Yes | Yes | US-02 |
 | Forgot password | Yes | Yes | US-03 |
-| Dashboard | Yes | Yes | US-04 (demo data) |
+| Dashboard | Yes | Yes | US-04, US-07 |
 | Account, sign out | Yes | Yes | US-02, US-04 |
 | Add a device over BLE | Yes | No | Later |
 | Schedules | Yes | Yes | Later |
@@ -87,7 +87,16 @@ A password reset is kept in memory only, for as long as one of its three steps i
 - Each connection starts with a `snapshot`, which replaces what the client holds. There is no gap to repair.
 - Nothing for 60 s means the stream is dead. Reconnect after 1, 2, 4 … up to 30 s, with some randomness.
 - The server ends each stream after 10 minutes. The next one opens at once, and nothing is shown as old.
-- While disconnected, show the last known state **as old**: greyed, with "Last updated 3 min ago".
+- While disconnected, show the last known state **as old**: marked "last known", without the time left, and with the time of the last
+  update.
+
+The dashboard uses it through `createApiSource` in `packages/client/src/dashboard/apiSource.ts`. The result of a command comes over the
+stream; the source also asks for it every 2 seconds, so that a lost stream doesn't leave a tap without an answer.
+
+What the firmware doesn't report, the dashboard doesn't claim: whether the controller is online, the state of the master valve, the next
+run, and who opened a zone.
+
+Development builds can switch the dashboard to demo data. That is the only place where it is used.
 
 ## Controlling a valve
 
@@ -98,6 +107,7 @@ The usual "show success at once" trick is wrong here: a screen that says "off" w
 - Starting always has a duration. The default is 10 minutes.
 - **Stop all** is always visible and asks for no confirmation. It is sent even if every zone looks off, because what we show may be old.
 - If the device is offline, controls are disabled and say why.
+- While live updates are down, nothing can be started, but stopping can still be tried.
 
 ## Every screen
 
