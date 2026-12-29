@@ -94,17 +94,31 @@ func TestRetrying(t *testing.T) {
 	}
 }
 
-func TestVerificationCodeEmail(t *testing.T) {
-	m, err := VerificationCode("ana@example.com", "012345", 10*time.Minute)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, body := range []string{m.Text, m.HTML} {
-		if !strings.Contains(body, "012345") || !strings.Contains(body, "10 minutes") {
-			t.Errorf("code or time missing: %s", body)
+func TestCodeEmails(t *testing.T) {
+	for name, make := range map[string]func(to, code string, ttl time.Duration) (Message, error){"verify": VerificationCode, "reset": ResetCode} {
+		m, err := make("ana@example.com", "012345", 10*time.Minute)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, body := range []string{m.Text, m.HTML} {
+			if !strings.Contains(body, "012345") || !strings.Contains(body, "10 minutes") || strings.Contains(body, "ana@") {
+				t.Errorf("%s: code or time missing, or the address repeated: %s", name, body)
+			}
+		}
+		if strings.Contains(m.Subject, "012345") {
+			t.Errorf("%s: the code is in the subject, which mail services log", name)
 		}
 	}
-	if strings.Contains(m.Subject, "012345") {
-		t.Error("the code is in the subject, which mail services log")
+}
+
+func TestPasswordChangedEmail(t *testing.T) {
+	m, err := PasswordChanged("ana@example.com")
+	if err != nil || m.To != "ana@example.com" {
+		t.Fatalf("%+v, %v", m, err)
+	}
+	for _, body := range []string{m.Text, m.HTML} {
+		if !strings.Contains(body, "Wasn't it you?") || strings.Contains(body, "{{") || strings.Contains(body, "no value") {
+			t.Errorf("%s", body)
+		}
 	}
 }

@@ -46,6 +46,22 @@ func (s *service) Refresh(ctx context.Context, t string) (*authentication.Sessio
 	return nil, authentication.ErrInvalidSession
 }
 
+func (s *service) ForgotPassword(context.Context, string) time.Duration { return 10 * time.Minute }
+
+func (s *service) VerifyResetCode(_ context.Context, email, code string) (*authentication.ResetToken, error) {
+	if email != profile.Email || code != "123456" {
+		return nil, authentication.ErrInvalidCode
+	}
+	return &authentication.ResetToken{Token: "T", ExpiresIn: 10 * time.Minute}, nil
+}
+
+func (s *service) ResetPassword(ctx context.Context, t, _ string) (*authentication.Session, error) {
+	if t != "T" {
+		return nil, authentication.ErrInvalidResetToken
+	}
+	return s.Login(ctx, "", "")
+}
+
 func (s *service) Logout(_ context.Context, t string) error { s.loggedOut = t; return nil }
 
 func (s *service) CheckSession(context.Context, uuid.UUID, uuid.UUID, time.Time) error {
@@ -187,5 +203,30 @@ func TestMeNeedsARunningSession(t *testing.T) {
 	s.ended = true
 	if status, body := me(good); status != 401 || body["code"] != "invalid_session" {
 		t.Errorf("after the session ended: %d %v", status, body)
+	}
+}
+
+func TestPasswordResetCalls(t *testing.T) {
+	e, _ := newAPI()
+	web := map[string]string{"X-Client": "web"}
+	res, body := call(e, "POST", "/auth/password/forgot", `{"email":"nobody@example.com"}`, nil)
+	if res.StatusCode != 202 || len(body) != 1 || body["expires_in_seconds"] != 600.0 {
+		t.Errorf("forgot: %d %v", res.StatusCode, body)
+	}
+	res, body = call(e, "POST", "/auth/password/forgot/verify", `{"email":"ana@example.com","code":"123456"}`, nil)
+	if res.StatusCode != 200 || body["reset_token"] != "T" || body["expires_in_seconds"] != 600.0 {
+		t.Errorf("verify: %d %v", res.StatusCode, body)
+	}
+	res, body = call(e, "POST", "/auth/password/forgot/verify", `{"email":"ana@example.com","code":"000000"}`, nil)
+	if res.StatusCode != 400 || body["code"] != "invalid_code" {
+		t.Errorf("wrong code: %d %v", res.StatusCode, body)
+	}
+	res, body = call(e, "POST", "/auth/password/reset", `{"reset_token":"T","password":"x"}`, web)
+	if res.StatusCode != 200 || body["refresh_token"] != nil || len(res.Cookies()) != 1 {
+		t.Errorf("reset: %d %v %v", res.StatusCode, body, res.Cookies())
+	}
+	res, body = call(e, "POST", "/auth/password/reset", `{"reset_token":"old","password":"x"}`, web)
+	if res.StatusCode != 401 || body["code"] != "invalid_reset_token" {
+		t.Errorf("old token: %d %v", res.StatusCode, body)
 	}
 }

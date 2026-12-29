@@ -16,11 +16,12 @@ const (
 
 type User struct {
 	domain.BaseEntity
-	Name            string
-	Email           string // lower case, unique
-	PasswordHash    string
-	Status          UserStatus
-	EmailVerifiedAt *time.Time
+	Name              string
+	Email             string // lower case, unique
+	PasswordHash      string
+	PasswordChangedAt *time.Time
+	Status            UserStatus
+	EmailVerifiedAt   *time.Time
 
 	// The one live code: an HMAC, never the digits. A new code replaces it.
 	CodeHash             string
@@ -35,6 +36,11 @@ type User struct {
 	// SessionsRevokedAt refuses every access token issued before it.
 	SessionsRevokedAt *time.Time
 	LastLoginAt       *time.Time
+}
+
+// ClearCode makes the live code useless. The count of codes sent stays.
+func (u *User) ClearCode() {
+	u.CodeHash, u.CodePurpose, u.CodeExpiresAt, u.CodeAttempts = "", "", nil, 0
 }
 
 // ClearLoginFailures forgets wrong passwords and lifts a lock.

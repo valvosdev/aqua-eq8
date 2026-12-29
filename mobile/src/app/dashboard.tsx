@@ -1,9 +1,10 @@
-import { errorText, spacing, useAuth } from "@aqua-eq8/client";
+import { spacing, useAuth } from "@aqua-eq8/client";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "../components/Button";
+import { Failure } from "../components/Failure";
 import { Text } from "../components/Text";
 
 /** Where signed-in users land. The dashboard itself is US-04. */
@@ -35,11 +36,7 @@ export default function DashboardScreen() {
           {t("home.welcome", { name: session.user.name })}
         </Text>
         <Text>{t("home.signedInAs", { email: session.user.email })}</Text>
-        {failure !== undefined && (
-          <Text color="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">
-            {errorText(t, failure)}
-          </Text>
-        )}
+        <Failure error={failure} />
         <Button
           kind="secondary"
           label={leaving ? t("home.signingOut") : t("home.signOut")}

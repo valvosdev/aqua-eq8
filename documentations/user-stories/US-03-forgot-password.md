@@ -19,7 +19,7 @@ Out:
 
 ## Acceptance criteria
 
-1. **Ask for a code.** When I enter my email, then I see "If an account exists for this email, we've sent a code", whether or not it
+1. **Ask for a code.** When I enter my email, then I see "If an account exists for ana@example.com, we've sent a code", whether or not it
    exists.
 2. **Enter the code.** Given the live code, when I enter it, then I can choose a new password.
 3. **New password.** Given a right code, when I choose a valid password, then it is saved, I am signed in, and I land on the
@@ -61,7 +61,8 @@ One flow in three steps, mobile and web:
 2. **Enter code**: six digits, "Continue", "Send a new code" with a 60-second countdown.
 3. **New password**: password with show/hide, "Save new password".
 
-Going back a step keeps what was entered. Leaving the flow drops the reset token.
+Going back a step keeps what was entered, and going on again with the same email doesn't send another code within 60 seconds. Leaving
+the flow drops the code and the reset token.
 
 ## Data
 
@@ -79,23 +80,23 @@ Going back a step keeps what was entered. Leaving the flow drops the reset token
 
 API
 
-- [ ] Migration for `password_changed_at`
-- [ ] Forgot, verify and reset endpoints; reset token
-- [ ] End all sessions, clear the lock, share the activation step with US-01
-- [ ] Emails: reset code, password changed
-- [ ] Tests: same answer for unknown users, locked user can reset, one use, sessions ended
+- [x] Migration for `password_changed_at`
+- [x] Forgot, verify and reset endpoints; reset token
+- [x] End all sessions, clear the lock, share the activation step with US-01
+- [x] Emails: reset code, password changed
+- [x] Tests: same answer for unknown users, locked user can reset, one use, sessions ended
 
 Shared client
 
-- [ ] API calls and error codes
+- [x] API calls and error codes
 
 Mobile
 
-- [ ] Three-step flow with tests
+- [x] Three-step flow with tests
 
 Web
 
-- [ ] Three-step flow with tests
+- [x] Three-step flow with tests
 
 ## Depends on
 

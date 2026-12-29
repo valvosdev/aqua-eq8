@@ -188,6 +188,10 @@ a {
   gap: var(--space-sm);
 }
 
+.actions .text-link + .text-link {
+  margin-left: var(--space-md);
+}
+
 .actions .button {
   margin-top: 0;
 }

@@ -10,6 +10,7 @@ import { loadConfig, type AppConfig } from "./config";
 import { pendingStorage } from "./pendingStorage";
 import { ConfirmEmailScreen } from "./screens/ConfirmEmailScreen";
 import { DashboardScreen } from "./screens/DashboardScreen";
+import { ForgotPasswordRoutes, ForgotPasswordScreen, NewPasswordScreen, ResetCodeScreen } from "./screens/ForgotPasswordScreens";
 import { NotFoundScreen } from "./screens/NotFoundScreen";
 import { SignInScreen } from "./screens/SignInScreen";
 import { SignUpScreen } from "./screens/SignUpScreen";
@@ -53,6 +54,15 @@ function Routes({ config }: { config: AppConfig }) {
           { path: "/sign-in", element: <SignInScreen /> },
           { path: "/sign-up", element: <SignUpScreen /> },
           { path: "/confirm-email", element: <ConfirmEmailScreen /> },
+          {
+            path: "/forgot-password",
+            element: <ForgotPasswordRoutes />,
+            children: [
+              { index: true, element: <ForgotPasswordScreen /> },
+              { path: "code", element: <ResetCodeScreen /> },
+              { path: "new", element: <NewPasswordScreen /> },
+            ],
+          },
         ],
       },
       { element: <SignedInOnly />, children: [{ path: "/dashboard", element: <DashboardScreen /> }] },

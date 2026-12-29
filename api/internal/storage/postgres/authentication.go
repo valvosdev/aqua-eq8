@@ -51,8 +51,10 @@ func (s *AuthenticationStore) LockUserByID(ctx context.Context, id uuid.UUID) (*
 	return s.findUser(s.locking(ctx), "id = ?", id)
 }
 
+// locking holds rows until the transaction ends. NO KEY UPDATE, because a plain UPDATE lock on a user also stops others
+// from adding rows that refer to it: a refresh and a password reset at the same moment would then wait for each other.
 func (s *AuthenticationStore) locking(ctx context.Context) *gorm.DB {
-	return s.db.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"})
+	return s.db.WithContext(ctx).Clauses(clause.Locking{Strength: "NO KEY UPDATE"})
 }
 
 func (s *AuthenticationStore) findUser(db *gorm.DB, where string, arg any) (*user.User, error) {
@@ -119,6 +121,10 @@ func (s *AuthenticationStore) MarkRefreshTokenUsed(ctx context.Context, id uuid.
 
 func (s *AuthenticationStore) RevokeFamily(ctx context.Context, familyID uuid.UUID, now time.Time) error {
 	return wrap("revoke session", s.refreshTokens(ctx).Where("family_id = ? AND revoked_at IS NULL", familyID).Update("revoked_at", now).Error)
+}
+
+func (s *AuthenticationStore) RevokeUserSessions(ctx context.Context, userID uuid.UUID, now time.Time) error {
+	return wrap("revoke sessions", s.refreshTokens(ctx).Where("user_id = ? AND revoked_at IS NULL", userID).Update("revoked_at", now).Error)
 }
 
 func (s *AuthenticationStore) IsFamilyRevoked(ctx context.Context, familyID uuid.UUID) (bool, error) {

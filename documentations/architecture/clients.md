@@ -1,7 +1,7 @@
 # Mobile and web architecture
 
 Legend: 🟢 exists today · 🟣 new, to be built. The two apps and the shared package exist 🟢, with the start,
-sign-up, confirm-email and sign-in screens. The dashboard is a placeholder. The other screens and live data are 🟣.
+sign-up, confirm-email, sign-in and forgot-password screens. The dashboard is a placeholder. The other screens and live data are 🟣.
 
 ## Stack
 
@@ -26,6 +26,7 @@ packages/client/        shared TypeScript, no UI
 ├── theme/              colours, spacing, type sizes
 ├── validation/         email, password and code rules
 ├── session/            sign-in state, token refresh
+├── forgotPassword/     what the three reset steps share
 ├── signIn/             what the sign-in screen does
 ├── signUp/             what the sign-up and code screens do
 ├── realtime/ 🟣        stream events, reconnect rules
@@ -73,6 +74,8 @@ the refresh token is kept from other devices' backups.
 
 An unfinished sign-up survives a reload on the web, in `sessionStorage` for that tab. On mobile it lives in memory: if the phone closes
 the app before the code is entered, the user signs up again. The access token is never stored.
+
+A password reset is kept in memory only, for as long as one of its three steps is open. A reload starts it again.
 
 ## Live data
 

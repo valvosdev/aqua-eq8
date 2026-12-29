@@ -1,10 +1,13 @@
 import { fontSize, radius, spacing, touchTarget } from "@aqua-eq8/client";
 import { useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from "react-native";
+import { Platform, StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from "react-native";
 import { useTheme } from "../theme/useTheme";
 import { Button } from "./Button";
 import { Text } from "./Text";
+
+/** On iOS "new-password" loses typed characters: a hidden field keeps only the last one (seen on iOS 26.5). */
+export const newPasswordAutoComplete = Platform.OS === "android" ? "new-password" : undefined;
 
 interface Props extends TextInputProps {
   label: string;

@@ -13,6 +13,7 @@ const (
 	Access       Purpose = "access"
 	Verification Purpose = "verification"
 	Code         Purpose = "code"
+	Reset        Purpose = "reset"
 )
 
 func Key(secret string, p Purpose) []byte {

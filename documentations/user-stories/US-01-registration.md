@@ -120,7 +120,7 @@ Web
 Waiting for other stories
 
 - [x] "Sign in" link on the sign-up screen (US-02)
-- [ ] "Reset password" link for an email already registered (US-03)
+- [x] "Reset password" link for an email already registered (US-03)
 - [ ] Land on the dashboard after confirming; until then it is the start screen with a welcome (US-04)
 
 ## Depends on

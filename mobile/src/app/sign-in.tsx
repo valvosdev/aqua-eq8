@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { TextInputInstance } from "react-native";
 import { api } from "../api";
 import { Button } from "../components/Button";
+import { Failure } from "../components/Failure";
 import { Field } from "../components/Field";
 import { FormScreen } from "../components/FormScreen";
 import { Text } from "../components/Text";
@@ -19,6 +20,8 @@ export default function SignInScreen() {
   const emailInput = useRef<TextInputInstance>(null);
   const passwordInput = useRef<TextInputInstance>(null);
   const locked = form.lockedFor > 0;
+
+  const forgot = () => router.push({ pathname: "/forgot-password", params: { email: form.values.email } });
 
   async function submit() {
     const result = await form.submit();
@@ -66,19 +69,17 @@ export default function SignInScreen() {
         submitBehavior="submit"
         onSubmitEditing={() => void submit()}
       />
+      {!locked && <Button kind="link" label={t("signIn.forgot")} onPress={forgot} />}
       {locked && (
         <>
           <Text color="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">
             {t("signIn.locked")}
           </Text>
           <Text>{t("signIn.lockedFor", { time: formatCountdown(form.lockedFor) })}</Text>
+          <Button kind="link" label={t("signIn.reset")} onPress={forgot} />
         </>
       )}
-      {form.failure !== undefined && (
-        <Text color="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">
-          {errorText(t, form.failure)}
-        </Text>
-      )}
+      <Failure error={form.failure} />
       <Button
         label={form.busy ? t("signIn.busy") : t("signIn.submit")}
         busy={form.busy}

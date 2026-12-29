@@ -20,6 +20,12 @@ type CodeDelivery struct {
 	ExpiresIn time.Duration
 }
 
+// ResetToken allows choosing a new password, once.
+type ResetToken struct {
+	Token     string
+	ExpiresIn time.Duration
+}
+
 // Session is a signed-in user.
 type Session struct {
 	AccessToken      string

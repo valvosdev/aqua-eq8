@@ -2,6 +2,7 @@ export { createApi, type Api, type ApiOptions } from "./api/client";
 export { ApiError } from "./api/error";
 export { register, resendCode, verifyEmail, type Registration, type SignUpInput } from "./api/registration";
 export { login, type Session } from "./api/session";
+export { ForgotPasswordFlow, useForgotPassword } from "./forgotPassword/ForgotPasswordFlow";
 export { createI18n } from "./i18n";
 export { errorText, type ErrorCode } from "./i18n/errorText";
 export { AuthProvider, useAuth, type PendingSignUp, type PendingStorage } from "./session/AuthContext";

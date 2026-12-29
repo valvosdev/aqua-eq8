@@ -29,9 +29,9 @@ flowchart TD
 
 | Module | Does | First story |
 | --- | --- | --- |
-| `authentication` 🟢 | Register, verify, login, refresh, logout; reset 🟣 | US-01 to US-03 |
+| `authentication` 🟢 | Register, verify, login, refresh, logout, reset | US-01 to US-03 |
 | `account` 🟢 basic | Accounts, members, roles | US-01 |
-| `mailer` 🟢 | Sends codes. One interface with Brevo, SMTP and console versions ([email](deployment.md#email)) | US-01 |
+| `mailer` 🟢 | Sends codes and the "password changed" notice. One interface with Brevo, SMTP and console versions ([email](deployment.md#email)) | US-01 |
 | `device` 🟣 | Devices, zones, settings, claiming | Later |
 | `command` 🟣 | Validates, stores, sends and settles commands | Later |
 | `schedule` 🟣 | Stores and syncs schedules | Later |

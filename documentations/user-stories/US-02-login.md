@@ -123,7 +123,7 @@ Web
 
 Waiting for other stories
 
-- [ ] "Forgot password?" on the sign-in screen, and in the locked message (US-03)
+- [x] "Forgot password?" on the sign-in screen, and in the locked message (US-03)
 - [ ] Move "Sign out" into the account menu, and clear loaded data when the session ends (US-04)
 
 ## Depends on

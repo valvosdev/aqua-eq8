@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, type TextInputInstance } from "react-native";
 import { api } from "../api";
 import { Button } from "../components/Button";
+import { Failure } from "../components/Failure";
 import { Field } from "../components/Field";
 import { FormScreen } from "../components/FormScreen";
 import { Text } from "../components/Text";
@@ -47,11 +48,7 @@ function ConfirmEmail({ pending }: { pending: PendingSignUp }) {
         keyboardType="number-pad"
         style={styles.code}
       />
-      {form.failure !== undefined && (
-        <Text color="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">
-          {errorText(t, form.failure)}
-        </Text>
-      )}
+      <Failure error={form.failure} />
       {form.alreadyConfirmed && (
         <Button
           kind="link"

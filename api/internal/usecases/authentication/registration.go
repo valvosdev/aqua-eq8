@@ -103,20 +103,7 @@ func (s *AuthServiceImpl) Verify(ctx context.Context, verificationToken, code st
 		if refused = s.useCode(u, purposeVerify, code); refused != nil {
 			return tx.SaveUser(ctx, u) // commit, so that the wrong try counts
 		}
-		now := s.now()
-		u.EmailVerifiedAt, u.LastLoginAt, u.Status = &now, &now, user.UserStatusActive
-		u.ClearLoginFailures()
-		if err := tx.SaveUser(ctx, u); err != nil {
-			return err
-		}
-		a := &account.Account{BaseEntity: domain.BaseEntity{ID: uuid.New()}, Name: u.Name, Timezone: "UTC"}
-		owner := &account.Member{
-			BaseEntity: domain.BaseEntity{ID: uuid.New()}, AccountID: a.ID, UserID: u.ID, Role: account.RoleOwner,
-		}
-		if err := tx.AddAccount(ctx, a, owner); err != nil {
-			return err
-		}
-		session, err = s.newSession(ctx, tx, u, a, owner.Role, uuid.New())
+		session, err = s.admit(ctx, tx, u)
 		return err
 	})
 	if err != nil {
@@ -128,18 +115,52 @@ func (s *AuthServiceImpl) Verify(ctx context.Context, verificationToken, code st
 	return session, nil
 }
 
+// admit signs in a user who has just proved to own the email. The first time that confirms the address and creates the
+// account. It saves u.
+func (s *AuthServiceImpl) admit(ctx context.Context, tx Store, u *user.User) (*Session, error) {
+	now, first := s.now(), u.IsPending()
+	u.LastLoginAt = &now
+	u.ClearLoginFailures()
+	if first {
+		u.EmailVerifiedAt, u.Status = &now, user.UserStatusActive
+	}
+	if err := tx.SaveUser(ctx, u); err != nil {
+		return nil, err
+	}
+	if !first {
+		a, role, err := tx.AccountOf(ctx, u.ID)
+		if err != nil {
+			return nil, err
+		}
+		return s.newSession(ctx, tx, u, a, role, uuid.New())
+	}
+	a := &account.Account{BaseEntity: domain.BaseEntity{ID: uuid.New()}, Name: u.Name, Timezone: "UTC"}
+	owner := &account.Member{
+		BaseEntity: domain.BaseEntity{ID: uuid.New()}, AccountID: a.ID, UserID: u.ID, Role: account.RoleOwner,
+	}
+	if err := tx.AddAccount(ctx, a, owner); err != nil {
+		return nil, err
+	}
+	return s.newSession(ctx, tx, u, a, owner.Role, uuid.New())
+}
+
 // sendCode emails the code while the caller waits. A failure is logged and reported, not returned: the sign-up stands,
 // and the user can ask for another code.
 func (s *AuthServiceImpl) sendCode(ctx context.Context, u *user.User, code string) CodeDelivery {
-	// The code is saved already, so a caller who hangs up doesn't stop its email.
-	mailCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mailTimeout)
-	defer cancel()
-	msg, err := mailer.VerificationCode(u.Email, code, s.cfg.Auth.CodeTTL)
-	if err == nil {
-		err = s.mailer.Send(mailCtx, msg)
-	}
+	err := s.send(ctx, func() (mailer.Message, error) { return mailer.VerificationCode(u.Email, code, s.cfg.Auth.CodeTTL) })
 	if err != nil {
 		s.logger.ErrorContext(ctx, "verification email not sent", "user_id", u.ID, "error", err)
 	}
 	return CodeDelivery{Sent: err == nil, ExpiresIn: s.cfg.Auth.CodeTTL}
+}
+
+// send makes a message and sends it. A caller who hangs up doesn't stop it: what it reports has happened already.
+func (s *AuthServiceImpl) send(ctx context.Context, message func() (mailer.Message, error)) error {
+	m, err := message()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mailTimeout)
+	defer cancel()
+	return s.mailer.Send(ctx, m)
 }

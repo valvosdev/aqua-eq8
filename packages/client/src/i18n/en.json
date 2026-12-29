@@ -30,14 +30,16 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "code": "Code",
-    "codeHint": "6 digits, valid for 10 minutes"
+    "codeHint": "6 digits, valid for 10 minutes",
+    "newPassword": "New password"
   },
   "signUp": {
     "title": "Create your account",
     "submit": "Create account",
     "busy": "Creating account…",
     "haveAccount": "Already have an account?",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "reset": "Reset password"
   },
   "confirmEmail": {
     "title": "Confirm your email",
@@ -88,6 +90,29 @@
     "createAccount": "Create account",
     "sessionEnded": "Your session has ended. Sign in again.",
     "locked": "Too many wrong passwords. This account is locked for a while.",
-    "lockedFor": "You can try again in {{time}}."
+    "lockedFor": "You can try again in {{time}}.",
+    "forgot": "Forgot password?",
+    "reset": "Reset your password"
+  },
+  "forgot": {
+    "title": "Forgot your password?",
+    "intro": "Enter your email and we'll send you a code to choose a new one.",
+    "tooSlow": "That took too long, so the code no longer works. Ask for a new one to start again.",
+    "submit": "Send code",
+    "busy": "Sending code…",
+    "backToSignIn": "Back to sign in"
+  },
+  "resetCode": {
+    "title": "Enter the code",
+    "sent": "If an account exists for {{email}}, we've sent a code.",
+    "sentAgain": "If an account exists for {{email}}, we've sent a new code. Older codes no longer work.",
+    "submit": "Continue",
+    "busy": "Checking…"
+  },
+  "newPassword": {
+    "title": "Choose a new password",
+    "intro": "All other devices will be signed out.",
+    "submit": "Save new password",
+    "busy": "Saving…"
   }
 }

@@ -35,6 +35,8 @@ type Store interface {
 	LockRefreshToken(ctx context.Context, hash string) (*RefreshToken, error)
 	MarkRefreshTokenUsed(ctx context.Context, id uuid.UUID, now time.Time) error
 	RevokeFamily(ctx context.Context, familyID uuid.UUID, now time.Time) error
+	// RevokeUserSessions ends all sessions of a user.
+	RevokeUserSessions(ctx context.Context, userID uuid.UUID, now time.Time) error
 	// IsFamilyRevoked is true when any token of the family is revoked: one may have been added while it was being ended.
 	IsFamilyRevoked(ctx context.Context, familyID uuid.UUID) (bool, error)
 	// DeleteRefreshTokens removes the user's tokens that expired before a moment.

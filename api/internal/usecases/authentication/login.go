@@ -73,23 +73,14 @@ func (s *AuthServiceImpl) Login(ctx context.Context, email, password string) (*S
 		if !u.IsActive() && !u.IsPending() {
 			return ErrUserDisabled
 		}
-		u.ClearLoginFailures()
 		if u.IsPending() {
+			u.ClearLoginFailures()
 			if code, codeErr = s.newCode(u, purposeVerify); codeErr != nil && !errors.Is(codeErr, ErrTooManyCodes) {
 				return codeErr
 			}
 			return tx.SaveUser(ctx, u)
 		}
-		now := s.now()
-		u.LastLoginAt = &now
-		if err := tx.SaveUser(ctx, u); err != nil {
-			return err
-		}
-		a, role, err := tx.AccountOf(ctx, u.ID)
-		if err != nil {
-			return err
-		}
-		session, err = s.newSession(ctx, tx, u, a, role, uuid.New())
+		session, err = s.admit(ctx, tx, u)
 		return err
 	})
 	if err != nil {

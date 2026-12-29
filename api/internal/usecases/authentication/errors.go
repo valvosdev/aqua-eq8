@@ -20,5 +20,6 @@ var (
 	ErrInvalidVerificationToken = apperr.New(apperr.Unauthorized, "invalid_verification_token", "This sign-up is no longer valid. Sign up again.")
 	ErrInvalidCode              = apperr.New(apperr.Validation, "invalid_code", "The code is wrong or has expired.")
 	ErrCodeAttemptsExceeded     = apperr.New(apperr.Validation, "code_attempts_exceeded", "Too many wrong tries. Ask for a new code.")
+	ErrInvalidResetToken        = apperr.New(apperr.Unauthorized, "invalid_reset_token", "This took too long. Ask for a new code.")
 	ErrTooManyCodes             = apperr.New(apperr.TooManyRequests, "too_many_codes", "Too many codes sent. Try again later.")
 )

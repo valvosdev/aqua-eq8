@@ -58,6 +58,9 @@ export function SignInScreen() {
               {t("signIn.locked")}
             </p>
             <p className="tabular">{t("signIn.lockedFor", { time: formatCountdown(form.lockedFor) })}</p>
+            <Link className="text-link" to="/forgot-password" state={{ email: form.values.email }}>
+              {t("signIn.reset")}
+            </Link>
           </div>
         )}
         {form.failure !== undefined && (
@@ -69,6 +72,11 @@ export function SignInScreen() {
           {form.busy ? t("signIn.busy") : t("signIn.submit")}
         </button>
       </form>
+      {form.lockedFor === 0 && (
+        <Link className="text-link" to="/forgot-password" state={{ email: form.values.email }}>
+          {t("signIn.forgot")}
+        </Link>
+      )}
       <p>
         {t("signIn.noAccount")}{" "}
         <Link className="text-link" to="/sign-up">

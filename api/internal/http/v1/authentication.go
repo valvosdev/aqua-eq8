@@ -38,6 +38,9 @@ func (h *AuthHandler) RegisterRoutes(groups http.RouterGroups) {
 		authGroup.POST("/verify", h.Verify)
 		authGroup.POST("/resend", h.Resend)
 		authGroup.POST("/login", h.Login)
+		authGroup.POST("/password/forgot", h.ForgotPassword)
+		authGroup.POST("/password/forgot/verify", h.VerifyResetCode)
+		authGroup.POST("/password/reset", h.ResetPassword)
 	}
 	sessionGroup := groups.Public.Group("/auth", h.sessionLimit, noStore)
 	{
@@ -106,6 +109,47 @@ func (h *AuthHandler) Login(c *echo.Context) error {
 		return err
 	}
 	session, err := h.service.Login(c.Request().Context(), req.Email, req.Password)
+	if err != nil {
+		return err
+	}
+	return sendSession(c, session)
+}
+
+func (h *AuthHandler) ForgotPassword(c *echo.Context) error {
+	var req struct {
+		Email string `json:"email"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return err
+	}
+	expiresIn := h.service.ForgotPassword(c.Request().Context(), req.Email)
+	return c.JSON(nhttp.StatusAccepted, map[string]any{"expires_in_seconds": seconds(expiresIn)})
+}
+
+func (h *AuthHandler) VerifyResetCode(c *echo.Context) error {
+	var req struct {
+		Email string `json:"email"`
+		Code  string `json:"code"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return err
+	}
+	t, err := h.service.VerifyResetCode(c.Request().Context(), req.Email, req.Code)
+	if err != nil {
+		return err
+	}
+	return c.JSON(nhttp.StatusOK, map[string]any{"reset_token": t.Token, "expires_in_seconds": seconds(t.ExpiresIn)})
+}
+
+func (h *AuthHandler) ResetPassword(c *echo.Context) error {
+	var req struct {
+		ResetToken string `json:"reset_token"`
+		Password   string `json:"password"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return err
+	}
+	session, err := h.service.ResetPassword(c.Request().Context(), req.ResetToken, req.Password)
 	if err != nil {
 		return err
 	}

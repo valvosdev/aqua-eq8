@@ -40,6 +40,16 @@ export function SignUpScreen() {
       <form className="form" noValidate onSubmit={(event) => void submit(event)}>
         <Field {...field("name")} ref={nameInput} autoComplete="name" />
         <Field {...field("email")} ref={emailInput} type="email" autoComplete="email" />
+        {form.problems.email === "email_taken" && (
+          <div className="actions">
+            <Link className="text-link" to="/sign-in" state={{ email: form.values.email }}>
+              {t("signUp.signIn")}
+            </Link>
+            <Link className="text-link" to="/forgot-password" state={{ email: form.values.email }}>
+              {t("signUp.reset")}
+            </Link>
+          </div>
+        )}
         <Field {...field("password")} ref={passwordInput} type="password" autoComplete="new-password" hint={t("fields.passwordHint")} />
         {form.failure !== undefined && (
           <p role="alert" className="failure">

@@ -4,10 +4,15 @@ import { useEffect, useState } from "react";
 export function useCountdown(until: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    // It keeps running after zero, so that `now` is fresh when the next countdown starts.
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+    const tick = () => setNow(Date.now());
+    // At once as well: `now` can be a second old when a countdown starts, which would show 1:01 for a minute.
+    const first = setTimeout(tick, 0);
+    const timer = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [until]);
   return Math.max(0, Math.ceil((until - now) / 1000));
 }
 

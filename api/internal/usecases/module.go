@@ -1,6 +1,9 @@
 package usecases
 
 import (
+	"log/slog"
+
+	"github.com/valvosdev/aqua-eq8/api/infrastructure/config"
 	"github.com/valvosdev/aqua-eq8/api/internal/mailer"
 	"github.com/valvosdev/aqua-eq8/api/internal/usecases/authentication"
 	"go.uber.org/fx"
@@ -11,6 +14,10 @@ var Module = fx.Module("usecases",
 
 	fx.Provide(
 		mailer.New,
-		fx.Annotate(authentication.NewAuthenticationService, fx.As(new(authentication.AuthService))),
+		func(lc fx.Lifecycle, cfg *config.Config, store authentication.Store, m mailer.Mailer, logger *slog.Logger) authentication.AuthService {
+			s := authentication.NewAuthenticationService(cfg, store, m, logger)
+			lc.Append(fx.Hook{OnStop: s.Close}) // after the HTTP server, before the database
+			return s
+		},
 	),
 )

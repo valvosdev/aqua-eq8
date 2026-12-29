@@ -6,8 +6,6 @@ Water runs when the wrong person gets in, so the device side matters as much as 
 
 ## Sign-in rules 🟢
 
-Password reset is still 🟣 (US-03).
-
 | Rule | Value | Setting |
 | --- | --- | --- |
 | Password | 8 characters to 72 bytes, and not the email address. No forced symbols | |
@@ -27,7 +25,9 @@ Password reset is still 🟣 (US-03).
   because two browser tabs share one token.
 - **Every signed-in request checks its session** in the database, so signing out or blocking a user works at once.
 - **SQL never reaches the logs,** because its values hold email addresses.
-- **A password reset ends every session.** Access tokens issued before `sessions_revoked_at` are refused.
+- **A password reset ends every session.** Access tokens issued before `sessions_revoked_at` are refused. The user
+  gets an email saying the password was changed.
+- **A reset token works once.** It carries a fingerprint of the old password hash, so the new password makes it useless.
 - **Access, verification and reset tokens are signed with different keys**, so one can't pass for another. All keys are derived from
   the one `AQUA_JWT_SECRET`. Refresh tokens are random values.
 - **The per-IP limit counts the caller's own address.** Behind a proxy, list it in `AQUA_TRUSTED_PROXIES`; otherwise everyone shares
@@ -35,7 +35,8 @@ Password reset is still 🟣 (US-03).
 
 ### Does an account exist?
 
-Forgot password never reveals it. Registration does ("already registered"), and so does the lock message after 5 tries. We accept
+Forgot password never reveals it: the answer is the same, and the lookup and the email happen after it, so its timing gives nothing
+away either. Registration does ("already registered"), and so does the lock message after 5 tries. We accept
 that for clearer messages, with the per-IP limit making bulk checks slow.
 
 ## Who may do what 🟣

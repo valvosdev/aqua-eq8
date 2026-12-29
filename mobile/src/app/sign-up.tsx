@@ -2,10 +2,11 @@ import { errorText, useSignUp, type SignUpField } from "@aqua-eq8/client";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, type TextInputInstance } from "react-native";
+import type { TextInputInstance } from "react-native";
 import { api } from "../api";
 import { Button } from "../components/Button";
-import { Field } from "../components/Field";
+import { Failure } from "../components/Failure";
+import { Field, newPasswordAutoComplete } from "../components/Field";
 import { FormScreen } from "../components/FormScreen";
 import { Text } from "../components/Text";
 
@@ -61,6 +62,13 @@ export default function SignUpScreen() {
         submitBehavior="submit"
         onSubmitEditing={() => passwordInput.current?.focus()}
       />
+      {form.problems.email === "email_taken" && (
+        <Button
+          kind="link"
+          label={t("signUp.reset")}
+          onPress={() => router.push({ pathname: "/forgot-password", params: { email: form.values.email } })}
+        />
+      )}
       <Field
         {...field("password")}
         ref={passwordInput}
@@ -71,19 +79,14 @@ export default function SignUpScreen() {
         }}
         password
         hint={t("fields.passwordHint")}
-        // On iOS this setting loses typed characters: a hidden field keeps only the last one (seen on iOS 26.5).
-        autoComplete={Platform.OS === "android" ? "new-password" : undefined}
+        autoComplete={newPasswordAutoComplete}
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="go"
         submitBehavior="submit"
         onSubmitEditing={() => void submit()}
       />
-      {form.failure !== undefined && (
-        <Text color="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">
-          {errorText(t, form.failure)}
-        </Text>
-      )}
+      <Failure error={form.failure} />
       <Button label={form.busy ? t("signUp.busy") : t("signUp.submit")} busy={form.busy} onPress={() => void submit()} />
       <Text>{t("signUp.haveAccount")}</Text>
       <Button

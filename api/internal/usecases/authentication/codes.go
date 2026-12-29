@@ -16,6 +16,9 @@ import (
 // purposeVerify marks a code that confirms an email. A code works only for the purpose it was made for.
 const purposeVerify = "verify"
 
+// purposeReset marks a code that allows choosing a new password.
+const purposeReset = "reset"
+
 // sendWindow is the period AQUA_AUTH_MAX_CODE_SENDS counts over.
 const sendWindow = time.Hour
 
@@ -59,7 +62,7 @@ func (s *AuthServiceImpl) useCode(u *user.User, purpose, code string) error {
 		}
 		return ErrInvalidCode
 	}
-	u.CodeHash, u.CodePurpose, u.CodeExpiresAt, u.CodeAttempts = "", "", nil, 0
+	u.ClearCode()
 	return nil
 }
 
