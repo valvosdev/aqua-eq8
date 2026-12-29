@@ -23,7 +23,7 @@ flowchart TD
 | `internal/http/v1/` 🟢 | Handlers: read the request, call a use case, shape the answer | No business rules |
 | `internal/mqtt/` 🟣 | Gateway: topics, payloads, connection, per-device queues | The only code that knows topic names |
 | `infrastructure/` 🟢 | Config, database, middleware, errors | |
-| `migrations/` 🟣 | Numbered SQL files, run by `cmd/migration` | No GORM AutoMigrate |
+| `migrations/` 🟢 | Numbered SQL files, run by `cmd/migration` | No GORM AutoMigrate |
 
 ## Modules
 
@@ -152,17 +152,11 @@ reconnects with a fresh token.
 
 ## Existing faults
 
-The first belongs to US-02, the rest to FND-01.
+FND-01 fixed the others. This one belongs to US-02.
 
 | Where | Problem |
 | --- | --- |
 | `internal/http/v1/authentication.go:59` | `time.Hour * TokenExpiry` multiplies two durations and overflows, so expiry is a meaningless time |
-| `infrastructure/http/errorHandler.go` | Echo's own errors, such as 401 and 404, are answered as 500 |
-| `internal/server/server.go:57` | `go vet` fails: the logger gets an error where it needs a key and value |
-| `internal/domain/user/user.go` | The domain imports the storage layer. Move `BaseEntity` out of storage |
-| `internal/usecases/authentication/errors.go` | Use cases import the HTTP package for errors. Move `AppError` to `infrastructure` |
-| `infrastructure/config/config.go` | The default database host is a private LAN address. Default to `localhost` |
-| `go.mod` | Libraries in direct use are marked indirect. Run `go mod tidy` |
 
 ## Quality bar
 
@@ -170,4 +164,4 @@ The first belongs to US-02, the rest to FND-01.
 - `gofmt -l .`, `go vet ./...` and `go test -race ./...` are clean before a commit.
 - Logs are structured and carry the correlation id. They never hold passwords, codes, tokens or email addresses.
 - Nothing of our own hosting is fixed in the code: addresses, providers and limits are settings.
-- `/health` says the process is alive; `/ready` 🟣 also checks PostgreSQL, Redis and the broker.
+- `/health` says the process is alive; `/ready` 🟢 answers 503 when PostgreSQL or Redis is down, and also reports the broker.

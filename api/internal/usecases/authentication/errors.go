@@ -1,14 +1,8 @@
 package authentication
 
-import "github.com/valvosdev/aqua-eq8/api/infrastructure/http"
+import "github.com/valvosdev/aqua-eq8/api/infrastructure/apperr"
 
 var (
-	ErrInvalidCredentials = &http.AppError{
-		Code:    http.CodeUnauthorized,
-		Message: "invalid credentials",
-	}
-	ErrUserDisabled = &http.AppError{
-		Code:    http.CodeForbidden,
-		Message: "user disabled",
-	}
+	ErrInvalidCredentials = apperr.New(apperr.Unauthorized, "invalid_credentials", "Email or password is incorrect.")
+	ErrUserDisabled       = apperr.New(apperr.Forbidden, "user_disabled", "This user is disabled.")
 )

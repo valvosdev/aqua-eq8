@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/valvosdev/aqua-eq8/api/internal/storage/postgres"
+	"github.com/valvosdev/aqua-eq8/api/internal/domain"
 )
 
 type UserStatus string
@@ -16,7 +16,7 @@ const (
 )
 
 type User struct {
-	postgres.BaseEntity
+	domain.BaseEntity
 	TenantID     uuid.UUID  `gorm:"column:company_id;type:uuid;index"`
 	Email        string     `gorm:"column:email;size:255;not null;uniqueIndex"`
 	PasswordHash string     `gorm:"column:password_hash;size:255;not null"`

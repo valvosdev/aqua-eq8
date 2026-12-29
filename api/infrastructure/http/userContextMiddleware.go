@@ -6,7 +6,6 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/labstack/echo/v5"
-	"github.com/labstack/gommon/log"
 )
 
 func ContextSetterMiddleware() echo.MiddlewareFunc {
@@ -39,7 +38,6 @@ func ContextSetterMiddleware() echo.MiddlewareFunc {
 				},
 			}
 
-			log.Info("Set User Context right now")
 			// 4. Inject into standard Go context and pass to the next handler
 			ctx := c.Request().Context()
 			newCtx := ContextWithUserMetadata(ctx, meta)

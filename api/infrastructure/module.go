@@ -3,36 +3,40 @@ package infrastructure
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"os"
 
+	goredis "github.com/redis/go-redis/v9"
 	"github.com/valvosdev/aqua-eq8/api/infrastructure/config"
 	"github.com/valvosdev/aqua-eq8/api/infrastructure/db"
+	"github.com/valvosdev/aqua-eq8/api/infrastructure/logging"
+	"github.com/valvosdev/aqua-eq8/api/infrastructure/redis"
 	"go.uber.org/fx"
 	"gorm.io/gorm"
 )
 
+// Module provides the logger, the database and Redis. The configuration is supplied by main.
 var Module = fx.Module("infrastructure",
 	fx.Provide(
-		// Load Configuration
-		config.NewConfig,
+		func(cfg *config.Config) *slog.Logger { return logging.New(os.Stdout, cfg.Log.Level) },
 
-		// Initialize Postgres & Register its cleanup hook
 		func(lc fx.Lifecycle, cfg *config.Config) (*gorm.DB, error) {
 			pgDb, err := db.NewPostgres(cfg)
 			if err != nil {
-				return nil, fmt.Errorf("failed to connect to DB: %w", err)
+				return nil, fmt.Errorf("failed to set up the database: %w", err)
 			}
 			sqlDb, err := pgDb.DB()
 			if err != nil {
 				return nil, fmt.Errorf("failed to extract SQL DB from GORM: %w", err)
 			}
-
-			// Enforce Clean Architecture: Close DB connection pool on app shutdown
-			lc.Append(fx.Hook{
-				OnStop: func(ctx context.Context) error {
-					return sqlDb.Close()
-				},
-			})
+			lc.Append(fx.Hook{OnStop: func(context.Context) error { return sqlDb.Close() }})
 			return pgDb, nil
+		},
+
+		func(lc fx.Lifecycle, cfg *config.Config) *goredis.Client {
+			client := redis.NewClient(cfg)
+			lc.Append(fx.Hook{OnStop: func(context.Context) error { return client.Close() }})
+			return client
 		},
 	),
 )

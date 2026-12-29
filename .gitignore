@@ -63,3 +63,6 @@ fp-info-cache
 # Claude Code, local only
 .claude/
 __pycache__/
+
+# Local settings
+.env

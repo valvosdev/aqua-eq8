@@ -551,7 +551,14 @@ bash cd firmware  idf.py build idf.py flash idf.py monitor
 
 ## [Backend](api)
 
-bash cd api  go run ./cmd/server 
+```bash
+cd api
+make up        # local services, needs Docker
+make migrate
+make run
+```
+
+More in the [API README](api/README.md).
 
 ## [Mobile](mobile)
 

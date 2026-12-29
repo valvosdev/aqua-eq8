@@ -10,6 +10,7 @@ import (
 	"github.com/valvosdev/aqua-eq8/api/infrastructure/config"
 
 	khttp "github.com/valvosdev/aqua-eq8/api/infrastructure/http"
+	"github.com/valvosdev/aqua-eq8/api/internal/health"
 
 	"go.uber.org/fx"
 )
@@ -18,15 +19,17 @@ type RouterParams struct {
 	fx.In // Tells fx to inject fields by type matching
 
 	Echo         *echo.Echo
+	Health       *health.Service
 	Cfg          *config.Config
 	HttpHandlers []HttpHandler `group:"handlers"`
 }
 
 func NewHttpRouter(p RouterParams) {
 	e := p.Echo
-	e.Use(middleware.RequestLogger())
-	e.Use(middleware.Recover())
+	// The correlation id comes first, so the request log has it.
 	e.Use(khttp.CorrelationID())
+	e.Use(khttp.RequestLogger())
+	e.Use(middleware.Recover())
 
 	e.HTTPErrorHandler = khttp.HTTPErrorHandler
 
@@ -45,6 +48,15 @@ func NewHttpRouter(p RouterParams) {
 			"message": "healthy",
 			"status":  http.StatusOK,
 		})
+	})
+
+	// Alive is /health; able to serve requests is /ready.
+	e.GET("/ready", func(c *echo.Context) error {
+		ready, checks := p.Health.Ready(c.Request().Context())
+		if !ready {
+			return c.JSON(http.StatusServiceUnavailable, map[string]any{"status": "not_ready", "checks": checks})
+		}
+		return c.JSON(http.StatusOK, map[string]any{"status": "ready", "checks": checks})
 	})
 
 	e.GET("/ping", func(c *echo.Context) error {

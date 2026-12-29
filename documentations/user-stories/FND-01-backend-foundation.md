@@ -40,17 +40,17 @@ Out:
 
 ## Tasks
 
-- [ ] `deployment/compose/compose.yaml` for local work: PostgreSQL, Redis, Mosquitto with generated test certificates, a mail catcher
-- [ ] `.env.example` with every setting explained; `.env` ignored by git
-- [ ] `cmd/migration` with a table of applied files and a lock, so two runs can't collide
-- [ ] Move `BaseEntity` out of storage and `AppError` out of the HTTP package; add `code` and extra fields to errors
-- [ ] Error handler that keeps the status of Echo's own errors
-- [ ] Fix the `go vet` failure in `internal/server/server.go`
-- [ ] Default the database host to `localhost`; run `go mod tidy`
-- [ ] Redis connection; `/ready`
-- [ ] Structured logs with the correlation id
-- [ ] Test helper that gives each test its own database
-- [ ] API README: start, test, migrate
+- [x] `deployment/compose/compose.yaml` for local work: PostgreSQL, Redis, Mosquitto with generated test certificates, a mail catcher
+- [x] `.env.example` with every setting explained; `.env` ignored by git
+- [x] `cmd/migration` with a table of applied files and a lock, so two runs can't collide
+- [x] Move `BaseEntity` out of storage and `AppError` out of the HTTP package; add `code` and extra fields to errors
+- [x] Error handler that keeps the status of Echo's own errors
+- [x] Fix the `go vet` failure in `internal/server/server.go`
+- [x] Default the database host to `localhost`; run `go mod tidy`
+- [x] Redis connection; `/ready`
+- [x] Structured logs with the correlation id
+- [x] Test helper that gives each test its own database
+- [x] API README: start, test, migrate
 
 ## Depends on
 
