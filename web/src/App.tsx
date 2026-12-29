@@ -8,6 +8,7 @@ import { SessionGate, SignedInOnly, SignedOutOnly } from "./components/Gates";
 import { Message } from "./components/Message";
 import { loadConfig, type AppConfig } from "./config";
 import { pendingStorage } from "./pendingStorage";
+import { AccountScreen } from "./screens/AccountScreen";
 import { ConfirmEmailScreen } from "./screens/ConfirmEmailScreen";
 import { DashboardScreen } from "./screens/DashboardScreen";
 import { ForgotPasswordRoutes, ForgotPasswordScreen, NewPasswordScreen, ResetCodeScreen } from "./screens/ForgotPasswordScreens";
@@ -65,7 +66,13 @@ function Routes({ config }: { config: AppConfig }) {
           },
         ],
       },
-      { element: <SignedInOnly />, children: [{ path: "/dashboard", element: <DashboardScreen /> }] },
+      {
+        element: <SignedInOnly />,
+        children: [
+          { path: "/dashboard", element: <DashboardScreen /> },
+          { path: "/account", element: <AccountScreen /> },
+        ],
+      },
       { path: "*", element: <NotFoundScreen /> },
     ]),
   );

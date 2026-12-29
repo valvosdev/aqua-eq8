@@ -1,7 +1,8 @@
 # Mobile and web architecture
 
 Legend: 🟢 exists today · 🟣 new, to be built. The two apps and the shared package exist 🟢, with the start,
-sign-up, confirm-email, sign-in and forgot-password screens. The dashboard is a placeholder. The other screens and live data are 🟣.
+sign-up, confirm-email, sign-in, forgot-password, dashboard and account screens. The dashboard shows demo data. The other screens and
+live data are 🟣.
 
 ## Stack
 
@@ -30,7 +31,7 @@ packages/client/        shared TypeScript, no UI
 ├── signIn/             what the sign-in screen does
 ├── signUp/             what the sign-up and code screens do
 ├── realtime/ 🟣        stream events, reconnect rules
-└── dashboard/ 🟣       DashboardSource, mock and API versions
+└── dashboard/          DashboardSource, its demo version, what the dashboard does; API version 🟣
 ```
 
 npm workspaces tie them together. **Screens are not shared**: a phone and a desktop need different layouts. Rules, types and calls
@@ -43,7 +44,8 @@ are shared, so the two apps can't disagree about them.
 | Sign up, confirm email | Yes | Yes | US-01 |
 | Sign in | Yes | Yes | US-02 |
 | Forgot password | Yes | Yes | US-03 |
-| Dashboard | Yes | Yes | US-04 (mocked) |
+| Dashboard | Yes | Yes | US-04 (demo data) |
+| Account, sign out | Yes | Yes | US-02, US-04 |
 | Add a device over BLE | Yes | No | Later |
 | Schedules | Yes | Yes | Later |
 | Management functions | No | Yes | Later, to be specified |
@@ -91,7 +93,7 @@ The usual "show success at once" trick is wrong here: a screen that says "off" w
 - A tap shows **starting** or **stopping** until the device answers.
 - Only a device message sets **on** or **off**.
 - Starting always has a duration. The default is 10 minutes.
-- **Stop all** is always visible and asks for no confirmation.
+- **Stop all** is always visible and asks for no confirmation. It is sent even if every zone looks off, because what we show may be old.
 - If the device is offline, controls are disabled and say why.
 
 ## Every screen

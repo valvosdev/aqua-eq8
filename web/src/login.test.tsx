@@ -42,17 +42,17 @@ test("asking for a page while signed out: sign in, then that page", async () => 
   await heading("Sign in");
   expect(server.calls).toEqual([]); // no session here: the server isn't asked
   await fillAndSend();
-  await heading("Welcome, Ana Pop");
+  await heading("Your garden");
   expect(window.location.pathname + window.location.search).toBe("/dashboard?tab=2");
 });
 
 test("a reload stays signed in, and the start page moves on", async () => {
   const page = open("/sign-in");
   await fillAndSend();
-  await heading("Welcome, Ana Pop");
+  await heading("Your garden");
   page.unmount();
   open("/");
-  await heading("Welcome, Ana Pop");
+  await heading("Your garden");
   expect(server.calls).toEqual(["login", "refresh"]);
   expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('"A"');
 });
@@ -60,12 +60,13 @@ test("a reload stays signed in, and the start page moves on", async () => {
 test("signing out; going back doesn't show the dashboard", async () => {
   open("/sign-in");
   await fillAndSend();
-  await heading("Welcome, Ana Pop");
+  await heading("Your garden");
+  await userEvent.click(screen.getByRole("link", { name: "Account" }));
   await userEvent.click(button("Sign out"));
   await heading("Sign in");
   expect(server.calls).toEqual(["login", "logout"]);
   act(() => window.history.back());
-  await waitFor(() => expect(screen.queryByText("Welcome, Ana Pop")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Your garden")).toBeNull());
   await heading("Sign in");
   expect(localStorage.length).toBe(0);
 });
@@ -73,7 +74,8 @@ test("signing out; going back doesn't show the dashboard", async () => {
 test("signing out without the server says so", async () => {
   open("/sign-in");
   await fillAndSend();
-  await heading("Welcome, Ana Pop");
+  await heading("Your garden");
+  await userEvent.click(screen.getByRole("link", { name: "Account" }));
   server.online = false;
   await userEvent.click(button("Sign out"));
   expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server");
@@ -97,7 +99,7 @@ test("the server is down at the start: nobody is signed out", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server");
   server.online = true;
   await userEvent.click(button("Try again"));
-  await heading("Welcome, Ana Pop");
+  await heading("Your garden");
 });
 
 test("wrong details keep the email and point at the password", async () => {
@@ -138,7 +140,7 @@ test("a locked account counts down; another email can be tried", async () => {
   expect(screen.queryByRole("alert")).toBeNull();
   server.answers.login = signedIn;
   await user.click(button("Sign in"));
-  await heading("Welcome, Ana Pop");
+  await heading("Your garden");
 });
 
 test("an unconfirmed email goes to the code screen", async () => {

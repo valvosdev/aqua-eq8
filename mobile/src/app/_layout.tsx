@@ -69,7 +69,7 @@ function Screens() {
         <Stack.Screen name="forgot-password" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="dashboard" />
+        <Stack.Screen name="(signed-in)" />
       </Stack.Protected>
     </Stack>
   );

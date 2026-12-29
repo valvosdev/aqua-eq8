@@ -42,10 +42,11 @@ test("starts offline, comes back signed in, and signs out", async () => {
   expect(await stored()).toBe("R0");
   online = true;
   await press("Try again");
-  expect(await screen.findByText("Welcome, Ana Pop")).toBeTruthy();
+  expect(await screen.findByText("Your garden")).toBeTruthy();
   expect(calls).toEqual([{ path: "refresh", body: { refresh_token: "R0" } }]);
   expect(await stored()).toBe("R1");
 
+  await press("Account");
   online = false;
   await press("Sign out");
   expect(await screen.findByText(/Can't reach the server/)).toBeTruthy();
@@ -64,6 +65,7 @@ test("signs in; wrong details keep the email", async () => {
   answers.login = { status: 200, body: session };
   await press("Sign in");
   await waitFor(() => expect(screen).toHavePathname("/dashboard"));
+  await press("Account");
   await press("Sign out");
   await screen.findByText("Your garden, watered");
 });

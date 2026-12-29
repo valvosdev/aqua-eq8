@@ -1,16 +1,18 @@
 import { spacing, useAuth } from "@aqua-eq8/client";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button } from "../components/Button";
-import { Failure } from "../components/Failure";
-import { Text } from "../components/Text";
+import { Button } from "../../components/Button";
+import { Failure } from "../../components/Failure";
+import { Text } from "../../components/Text";
 
-/** Where signed-in users land. The dashboard itself is US-04. */
-export default function DashboardScreen() {
+/** Who is signed in, and the way out. */
+export default function AccountScreen() {
   const { t } = useTranslation();
   const { session, signOut } = useAuth();
+  const router = useRouter();
   const [leaving, setLeaving] = useState(false);
   const [failure, setFailure] = useState<unknown>();
   if (!session) return null;
@@ -29,17 +31,16 @@ export default function DashboardScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text color="primary" bold>
-          {t("app.name")}
-        </Text>
+        <Button kind="link" label={t("common.back")} onPress={() => router.dismissTo("/dashboard")} />
         <Text size="xl" bold accessibilityRole="header">
-          {t("home.welcome", { name: session.user.name })}
+          {t("account.title")}
         </Text>
-        <Text>{t("home.signedInAs", { email: session.user.email })}</Text>
+        <Text>{session.user.name}</Text>
+        <Text>{t("account.signedInAs", { email: session.user.email })}</Text>
         <Failure error={failure} />
         <Button
           kind="secondary"
-          label={leaving ? t("home.signingOut") : t("home.signOut")}
+          label={leaving ? t("account.signingOut") : t("account.signOut")}
           busy={leaving}
           onPress={() => void leave()}
         />

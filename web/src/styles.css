@@ -210,3 +210,242 @@ a {
     visibility: hidden;
   }
 }
+
+/* Dashboard */
+
+h3 {
+  margin: 0;
+  font-size: var(--font-md);
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.small {
+  font-size: var(--font-sm);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.page.wide {
+  max-width: 75rem;
+  padding-top: var(--space-md);
+}
+
+.topbar,
+.device,
+.demo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+}
+
+.badge {
+  padding: 2px var(--space-sm);
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.demo select {
+  min-height: var(--touch-target);
+  padding: 0 var(--space-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+
+/* Stays on screen, so that the water can always be stopped. */
+.device {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: var(--space-md) 0;
+  background: var(--color-background);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.device .failure {
+  flex-basis: 100%;
+}
+
+.dot {
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: var(--space-sm);
+  border: 2px solid var(--color-text-muted);
+  border-radius: 50%;
+}
+
+.online .dot {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.button.danger {
+  margin-top: 0;
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+
+.columns {
+  display: grid;
+  gap: var(--space-lg);
+  margin-top: var(--space-sm);
+}
+
+.zones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+.zones.below-title {
+  margin-top: calc(var(--font-lg) * 1.3 + var(--space-md));
+}
+
+.zone,
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.zone {
+  min-height: 12.5rem;
+}
+
+.zone[data-status="on"] {
+  border-color: var(--color-water);
+  box-shadow: inset 0 0 0 1px var(--color-water);
+}
+
+.zone .button {
+  justify-content: center;
+  margin-top: auto;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-weight: 600;
+}
+
+/* A drop: empty when off, full when water runs. */
+.drop {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--color-text-muted);
+  border-radius: 0 50% 50% 50%;
+  transform: rotate(45deg);
+}
+
+.zone[data-status="on"] .status {
+  color: var(--color-water);
+}
+
+.zone[data-status="on"] .drop {
+  background: var(--color-water);
+  border-color: var(--color-water);
+}
+
+.zone[data-status="waiting"] .drop {
+  background: linear-gradient(135deg, transparent 50%, var(--color-water) 50%);
+  border-color: var(--color-water);
+}
+
+.aside {
+  display: grid;
+  align-content: start;
+  gap: var(--space-md);
+}
+
+.activity {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.placeholder {
+  background: var(--color-border);
+  border-color: transparent;
+  border-radius: var(--radius-md);
+  opacity: 0.5;
+}
+
+@media (min-width: 64rem) {
+  .columns {
+    grid-template-columns: 1fr 18rem;
+  }
+
+  .zones {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .aside {
+    margin-top: calc(var(--font-lg) * 1.3 + var(--space-md));
+  }
+}
+
+dialog {
+  width: min(24rem, calc(100% - 2 * var(--space-md)));
+  padding: var(--space-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+dialog form {
+  display: grid;
+  gap: var(--space-md);
+}
+
+fieldset {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--touch-target);
+  cursor: pointer;
+}
+
+.choice input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--color-primary);
+}

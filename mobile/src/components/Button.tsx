@@ -8,28 +8,37 @@ interface Props {
   busy?: boolean;
   /** Not possible right now, such as during a countdown. The label says why. */
   disabled?: boolean;
-  /** `secondary` has an outline, `link` is only text. */
-  kind?: "primary" | "secondary" | "link";
+  /** `secondary` has an outline, `link` is only text, `danger` stops something. */
+  kind?: "primary" | "secondary" | "link" | "danger";
+  /** What a screen reader says, when the label alone isn't clear. It should contain the label. */
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  /** As wide as its container. */
+  wide?: boolean;
   onPress: () => void;
 }
 
-export function Button({ label, busy = false, disabled = false, kind = "primary", onPress }: Props) {
+export function Button({ label, busy = false, disabled = false, kind = "primary", accessibilityLabel, accessibilityHint, wide = false, onPress }: Props) {
   const theme = useTheme();
+  const filled = kind === "primary" || kind === "danger";
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ busy, disabled: busy || disabled }}
       disabled={busy || disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        kind === "primary" && !disabled && { backgroundColor: theme.primary },
-        (kind === "secondary" || (kind === "primary" && disabled)) && { borderWidth: 1, borderColor: theme.border },
+        filled && !disabled && { backgroundColor: kind === "danger" ? theme.danger : theme.primary },
+        (kind === "secondary" || (filled && disabled)) && { borderWidth: 1, borderColor: theme.border },
         kind === "link" && styles.link,
+        wide && styles.wide,
         { opacity: pressed || busy ? 0.7 : 1 },
       ]}
     >
-      <Text color={disabled ? "textMuted" : kind === "primary" ? "onPrimary" : "primary"} bold>
+      <Text color={disabled ? "textMuted" : kind === "primary" ? "onPrimary" : kind === "danger" ? "onDanger" : "primary"} bold>
         {label}
       </Text>
     </Pressable>
@@ -45,4 +54,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   link: { paddingHorizontal: 0 },
+  wide: { alignSelf: "stretch", alignItems: "center" },
 });

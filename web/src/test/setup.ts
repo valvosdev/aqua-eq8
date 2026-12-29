@@ -6,6 +6,15 @@ import { afterEach, vi } from "vitest";
 
 createI18n({ plugins: [initReactI18next], strict: true });
 
+// jsdom knows <dialog>, but not how to open and close it.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.open = false;
+  this.dispatchEvent(new Event("close"));
+};
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

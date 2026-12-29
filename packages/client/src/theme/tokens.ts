@@ -11,6 +11,7 @@ export interface Colors {
   /** Water is running. Never the only sign of it: always with a word or an icon. */
   water: string;
   danger: string;
+  onDanger: string;
 }
 
 export const colors: { light: Colors; dark: Colors } = {
@@ -24,6 +25,7 @@ export const colors: { light: Colors; dark: Colors } = {
     onPrimary: "#ffffff",
     water: "#0b5fa5",
     danger: "#b3261e",
+    onDanger: "#ffffff",
   },
   dark: {
     background: "#101614",
@@ -35,6 +37,7 @@ export const colors: { light: Colors; dark: Colors } = {
     onPrimary: "#06251c",
     water: "#8cc4f5",
     danger: "#ffb4ab",
+    onDanger: "#3d0a07",
   },
 };
 

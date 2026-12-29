@@ -74,13 +74,9 @@
     "unexpected": "Something went wrong on our side. Try again in a moment.",
     "password_missing": "Enter your password.",
     "invalid_credentials": "Email or password is incorrect.",
-    "user_disabled": "This account is blocked. Contact whoever runs this server."
-  },
-  "home": {
-    "welcome": "Welcome, {{name}}",
-    "signedInAs": "You're signed in as {{email}}.",
-    "signOut": "Sign out",
-    "signingOut": "Signing out…"
+    "user_disabled": "This account is blocked. Contact whoever runs this server.",
+    "device_no_answer": "The controller didn't answer. Try again.",
+    "device_offline": "The controller is offline."
   },
   "signIn": {
     "title": "Sign in",
@@ -114,5 +110,84 @@
     "intro": "All other devices will be signed out.",
     "submit": "Save new password",
     "busy": "Saving…"
+  },
+  "account": {
+    "title": "Account",
+    "signedInAs": "You're signed in as {{email}}.",
+    "signOut": "Sign out",
+    "signingOut": "Signing out…"
+  },
+  "dashboard": {
+    "title": "Your garden",
+    "loading": "Loading your garden…",
+    "online": "Online",
+    "offline": "Offline",
+    "lastSeen": "Last seen: {{when}}",
+    "offlineNote": "Zones can't be switched from here until the controller is back online. Its buttons keep working.",
+    "failedTitle": "Can't load your garden",
+    "emptyTitle": "No controller yet",
+    "emptyBody": "Connect an Aqua:eq8 controller and its zones appear here. You'll add it from the phone app.",
+    "stopAll": "Stop all",
+    "stoppingAll": "Stopping…",
+    "zones": "Zones",
+    "nextRun": "Next run",
+    "noNextRun": "Nothing scheduled",
+    "activity": "Recent activity",
+    "noActivity": "Nothing yet"
+  },
+  "zone": {
+    "number": "Zone {{number}}",
+    "master": "Master",
+    "masterNote": "Opens by itself when a zone needs water.",
+    "timeLeft": "{{time}} left",
+    "lastKnown": "{{status}} (last known)",
+    "changed": "{{zone}}: {{status}}",
+    "start": "Start",
+    "startNamed": "Start {{zone}}",
+    "stop": "Stop",
+    "stopNamed": "Stop {{zone}}",
+    "status": {
+      "off": "Off",
+      "starting": "Starting…",
+      "waiting": "Opening master valve",
+      "on": "On",
+      "stopping": "Stopping…"
+    }
+  },
+  "duration": {
+    "title": "Water {{zone}}",
+    "question": "For how long?",
+    "minutes": "{{minutes}} min",
+    "start": "Start watering",
+    "cancel": "Cancel"
+  },
+  "activity": {
+    "on": "{{zone}} turned on",
+    "off": "{{zone}} turned off",
+    "detail": "{{when}} · {{source}}",
+    "source": {
+      "app": "App",
+      "button": "Button",
+      "schedule": "Schedule"
+    }
+  },
+  "when": {
+    "today": "Today, {{time}}",
+    "tomorrow": "Tomorrow, {{time}}",
+    "yesterday": "Yesterday, {{time}}",
+    "date": "{{date}}, {{time}}"
+  },
+  "demo": {
+    "label": "Demo data",
+    "body": "Nothing here moves a real valve.",
+    "state": "Demo state",
+    "modes": {
+      "normal": "Normal",
+      "offline": "Offline",
+      "failing": "No answer",
+      "empty": "No controller",
+      "loading": "Loading",
+      "error": "Error"
+    }
   }
 }

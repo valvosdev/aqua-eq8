@@ -78,6 +78,8 @@ contract.
 
 - **Mobile**: status at the top, zones as a two-column grid, "Stop all" fixed at the bottom, then next run and activity.
 - **Web**: status and "Stop all" in the header, zones as a four-column grid that narrows to one, next run and activity beside it.
+- Starting a zone asks for 5, 10, 20, 30 or 60 minutes.
+- "Account", at the top, leads to a small page with the user's name, email and "Sign out".
 - Zone names are demo names such as "Front lawn" and "Roses".
 
 ## Data
@@ -93,18 +95,18 @@ None.
 
 Shared client
 
-- [ ] `DashboardSource` interface and types
-- [ ] Demo version: timers, master valve delay of 5 seconds, failure and offline modes, with tests on a fake clock
+- [x] `DashboardSource` interface and types
+- [x] Demo version: timers, master valve delay of 5 seconds, failure and offline modes, with tests on a fake clock
 
 Mobile
 
-- [ ] Dashboard screen with zone tile, duration picker and "Stop all"
-- [ ] Loading, empty, error and offline states; demo switch in development; tests
+- [x] Dashboard screen with zone tile, duration picker and "Stop all"
+- [x] Loading, empty, error and offline states; demo switch in development; tests
 
 Web
 
-- [ ] Dashboard page with the same parts, responsive and usable by keyboard
-- [ ] Loading, empty, error and offline states; demo switch in development; tests
+- [x] Dashboard page with the same parts, responsive and usable by keyboard
+- [x] Loading, empty, error and offline states; demo switch in development; tests
 
 Review
 

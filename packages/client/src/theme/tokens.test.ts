@@ -19,6 +19,7 @@ const readable: [keyof Colors, keyof Colors][] = [
     (c) => [[c, "background"], [c, "surface"]] as [keyof Colors, keyof Colors][],
   ),
   ["onPrimary", "primary"],
+  ["onDanger", "danger"],
 ];
 
 test("contrast of the calculation itself", () => expect(contrast("#000000", "#ffffff")).toBeCloseTo(21));

@@ -41,8 +41,9 @@ test("signs up, confirms and is signed in", async () => {
   expect(await screen.findByText("Enter the code we sent to ana@example.com.")).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText("Code"), "123 456");
   await press("Confirm email");
-  expect(await screen.findByText("Welcome, Ana Pop")).toBeTruthy();
+  expect(await screen.findByText("Your garden")).toBeTruthy();
   await waitFor(() => expect(screen).toHavePathname("/dashboard"));
+  await press("Account");
   await press("Sign out");
   expect(await screen.findByText("Your garden, watered")).toBeTruthy();
   expect(calls).toEqual([

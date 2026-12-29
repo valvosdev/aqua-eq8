@@ -46,13 +46,14 @@ test("chooses a new password and is signed in", async () => {
   await toPassword();
   await fireEvent.changeText(screen.getByLabelText("New password"), "a better horse");
   await press("Save new password");
-  expect(await screen.findByText("Welcome, Ana Pop")).toBeTruthy();
+  expect(await screen.findByText("Your garden")).toBeTruthy();
   await waitFor(() => expect(screen).toHavePathname("/dashboard"));
   expect(calls).toEqual([
     { path: "forgot", body: { email: "ana@example.com" } },
     { path: "verify", body: { email: "ana@example.com", code: "123456" } },
     { path: "reset", body: { reset_token: "RT", password: "a better horse" } },
   ]);
+  await press("Account");
   await press("Sign out");
   await screen.findByText("Your garden, watered");
 });
