@@ -66,3 +66,12 @@ __pycache__/
 
 # Local settings
 .env
+
+# Mobile and web
+node_modules/
+dist/
+coverage/
+.expo/
+expo-env.d.ts
+/mobile/ios/
+/mobile/android/

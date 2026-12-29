@@ -55,7 +55,7 @@ func TestDSNSurvivesAnyPassword(t *testing.T) {
 	}
 }
 
-func TestMailSettingsMustFit(t *testing.T) {
+func TestSettingsMustFit(t *testing.T) {
 	for name, tc := range map[string]struct {
 		env  map[string]string
 		want string // empty: accepted
@@ -65,6 +65,9 @@ func TestMailSettingsMustFit(t *testing.T) {
 		"unknown transport":     {map[string]string{"AQUA_MAIL_TRANSPORT": "pigeon"}, "must be brevo, smtp or console"},
 		"brevo without key":     {map[string]string{"AQUA_MAIL_TRANSPORT": "brevo", "AQUA_MAIL_FROM": "a@x.dev"}, "AQUA_BREVO_API_KEY"},
 		"smtp without host":     {map[string]string{"AQUA_MAIL_TRANSPORT": "smtp", "AQUA_MAIL_FROM": "a@x.dev"}, "AQUA_SMTP_HOST"},
+		"app address":           {map[string]string{"AQUA_PUBLIC_APP_URL": "http://localhost:5173"}, ""},
+		"app address, slash":    {map[string]string{"AQUA_PUBLIC_APP_URL": "https://app.x.dev/"}, "AQUA_PUBLIC_APP_URL"},
+		"app address, any":      {map[string]string{"AQUA_PUBLIC_APP_URL": "*"}, "AQUA_PUBLIC_APP_URL"},
 		"zero limit":            {map[string]string{"AQUA_AUTH_RATE_LIMIT": "0"}, "AQUA_AUTH_RATE_LIMIT"},
 	} {
 		t.Run(name, func(t *testing.T) {

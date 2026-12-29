@@ -1,0 +1,22 @@
+{
+  "app": { "name": "Aqua:eq8" },
+  "start": {
+    "title": "Your garden, watered",
+    "body": "Open and close valves, and see what each zone is doing.",
+    "connected": "Connected to the server"
+  },
+  "connection": {
+    "checking": "Connecting to the server…",
+    "failedTitle": "Can't reach the server",
+    "failedBody": "Check your internet connection. Buttons on the controller keep working.",
+    "retry": "Try again"
+  },
+  "configuration": {
+    "failedTitle": "This app isn't set up correctly",
+    "failedBody": "Its settings file is missing or can't be read. Contact whoever runs this server."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "home": "Go to the start page"
+  }
+}

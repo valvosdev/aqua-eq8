@@ -130,6 +130,31 @@ func TestCorrelationIDIsReturnedAndLogged(t *testing.T) {
 	}
 }
 
+func TestOnlyTheWebAppMayCallFromABrowser(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.HTTP.AppURL = "https://app.test"
+	e := newEcho(t, cfg, io.Discard, routes{})
+	for origin, allowed := range map[string]bool{"https://app.test": true, "https://evil.test": false} {
+		for method, path := range map[string]string{"OPTIONS": "/api/v1/bind", "GET": "/health"} {
+			req := httptest.NewRequest(method, path, nil)
+			req.Header.Set("Origin", origin)
+			if method == "OPTIONS" {
+				req.Header.Set("Access-Control-Request-Method", "POST")
+				req.Header.Set("Access-Control-Request-Headers", "content-type,x-client")
+			}
+			rec := httptest.NewRecorder()
+			e.ServeHTTP(rec, req)
+			got := rec.Header()
+			if (got.Get("Access-Control-Allow-Origin") == origin) != allowed || got.Get("Access-Control-Allow-Origin") == "*" {
+				t.Errorf("%s from %s: %d %v", method, origin, rec.Code, got)
+			}
+			if allowed && got.Get("Access-Control-Allow-Credentials") != "true" {
+				t.Errorf("%s from %s: no credentials", method, origin)
+			}
+		}
+	}
+}
+
 func TestStopFinishesRequestsInProgress(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.HTTP.Port = "127.0.0.1:0"

@@ -1,0 +1,22 @@
+{
+  "extends": [
+    "expo/tsconfig.base",
+    "../tsconfig.base.json"
+  ],
+  "compilerOptions": {
+    "module": "preserve",
+    "jsx": "react-jsx",
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "types": [
+      "jest"
+    ]
+  },
+  "include": [
+    "src",
+    "app.config.ts",
+    "jest.setup.ts"
+  ]
+}

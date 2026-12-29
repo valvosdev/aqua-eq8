@@ -33,6 +33,15 @@ func NewHttpRouter(p RouterParams) {
 	e.Use(khttp.CorrelationID())
 	e.Use(khttp.RequestLogger())
 	e.Use(middleware.Recover())
+	if p.Cfg.HTTP.AppURL != "" {
+		e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
+			AllowOrigins:     []string{p.Cfg.HTTP.AppURL},
+			AllowHeaders:     []string{"Authorization", "Content-Type", "Idempotency-Key", "X-Client", khttp.CorrelationIDHeader},
+			ExposeHeaders:    []string{khttp.CorrelationIDHeader},
+			AllowCredentials: true, // the refresh cookie
+			MaxAge:           600,
+		}))
+	}
 	e.Use(middleware.BodyLimit(1 << 20))
 
 	e.HTTPErrorHandler = khttp.HTTPErrorHandler

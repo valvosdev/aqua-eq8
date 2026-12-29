@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -39,6 +40,8 @@ type (
 		ShutdownTimeout time.Duration `env:"AQUA_API_SHUTDOWN_TIMEOUT" envDefault:"10s"`
 		// TrustedProxies are the networks whose X-Forwarded-For is believed. Empty: the caller's own address counts.
 		TrustedProxies []netip.Prefix `env:"AQUA_TRUSTED_PROXIES"`
+		// AppURL is where the web app is. Browsers may call the API only from there. Empty: from nowhere.
+		AppURL string `env:"AQUA_PUBLIC_APP_URL"`
 	}
 
 	log struct {
@@ -157,6 +160,13 @@ func (c *Config) problems() (out []string) {
 		}
 	default:
 		out = append(out, "AQUA_MAIL_TRANSPORT must be brevo, smtp or console")
+	}
+	if c.HTTP.AppURL != "" {
+		// Compared with the browser's Origin header, which is scheme, host and port only.
+		u, err := url.Parse(c.HTTP.AppURL)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.Scheme+"://"+u.Host != c.HTTP.AppURL {
+			out = append(out, "AQUA_PUBLIC_APP_URL must look like https://app.example.com, without a path or a slash at the end")
+		}
 	}
 	for name, ok := range map[string]bool{
 		"AQUA_JWT_TOKEN_EXPIRY":         c.JWT.TokenExpiry > 0,

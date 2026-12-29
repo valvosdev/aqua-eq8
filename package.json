@@ -1,0 +1,21 @@
+{
+  "name": "aqua-eq8",
+  "private": true,
+  "engines": { "node": ">=22.12" },
+  "workspaces": ["packages/*", "mobile", "web"],
+  "scripts": {
+    "mobile": "npm start -w mobile",
+    "web": "npm run dev -w web",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "eslint . --max-warnings 0",
+    "test": "npm test --workspaces",
+    "check": "npm run typecheck && npm run lint && npm test"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "typescript": "~6.0.3"
+  },
+  "overrides": { "react": "19.3.0", "react-dom": "19.3.0" }
+}

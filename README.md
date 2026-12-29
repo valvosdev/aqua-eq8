@@ -560,11 +560,16 @@ make run
 
 More in the [API README](api/README.md).
 
-## [Mobile](mobile)
+## [Mobile](mobile) and [web](web)
 
-bash cd mobile  yarn install
+```bash
+npm install
+npm run mobile
+npm run web
+npm run check  # types, lint and tests of all packages
+```
 
-bash cd mobile  yarn install yarn start 
+More in the [mobile README](mobile/README.md) and the [web README](web/README.md).
 
 ---
 

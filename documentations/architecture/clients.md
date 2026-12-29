@@ -1,6 +1,7 @@
 # Mobile and web architecture
 
-Legend: 🟢 exists today · 🟣 new, to be built. Everything on this page is 🟣.
+Legend: 🟢 exists today · 🟣 new, to be built. The two apps and the shared package exist 🟢, with a start screen
+each. The other screens, the session and live data are 🟣.
 
 ## Stack
 
@@ -21,10 +22,12 @@ mobile/                 Expo app
 web/                    Vite app
 packages/client/        shared TypeScript, no UI
 ├── api/                typed calls and error codes
-├── session/            sign-in state, token refresh
-├── realtime/           stream events, reconnect rules
-├── dashboard/          DashboardSource, mock and API versions
-└── validation/         email, password and code rules
+├── i18n/               all visible text
+├── theme/              colours, spacing, type sizes
+├── validation/         email, password and code rules
+├── session/ 🟣         sign-in state, token refresh
+├── realtime/ 🟣        stream events, reconnect rules
+└── dashboard/ 🟣       DashboardSource, mock and API versions
 ```
 
 npm workspaces tie them together. **Screens are not shared**: a phone and a desktop need different layouts. Rules, types and calls
@@ -53,7 +56,9 @@ The web app sends `X-Client: web` on sign-in, verify, reset, refresh and logout.
 `HttpOnly; Secure; SameSite=Strict` cookie limited to `/api/v1/auth`, and leaves it out of the body. This needs the web app and the
 API on the same domain, such as `app.valvos.dev` and `api.valvos.dev`.
 
-The web app reads the API address when it starts, not when it is built, so self-hosters can use the published image. The mobile app
+The API accepts browsers only from the address in `AQUA_PUBLIC_APP_URL`.
+
+The web app reads the API address from `/config.json` when it starts, not when it is built, so self-hosters can use the published image. The mobile app
 uses `api.valvos.dev`; choosing another server is open question O8 in [System architecture](system-architecture.md#open-questions).
 
 
