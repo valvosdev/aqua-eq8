@@ -14,6 +14,7 @@ import (
 	"github.com/valvosdev/aqua-eq8/api/internal/health"
 	"github.com/valvosdev/aqua-eq8/api/internal/http"
 	v1 "github.com/valvosdev/aqua-eq8/api/internal/http/v1"
+	"github.com/valvosdev/aqua-eq8/api/internal/realtime"
 	"github.com/valvosdev/aqua-eq8/api/internal/usecases/authentication"
 	"go.uber.org/fx"
 )
@@ -33,10 +34,14 @@ var Module = fx.Options(
 		func(s authentication.AuthService) khttp.SessionChecker { return s },
 		http.AsHTTPHandler(v1.NewAuthHandler),
 		http.AsHTTPHandler(v1.NewDeviceHandler),
+		func() v1.StreamTimes { return v1.DefaultStreamTimes },
+		http.AsHTTPHandler(v1.NewStreamHandler),
 	),
 	fx.Invoke(
 		http.NewHttpRouter,
 		RegisterLifecycle,
+		// Hooks stop in reverse order: the streams end first, or the server would wait for them.
+		func(lc fx.Lifecycle, hub *realtime.Hub) { lc.Append(fx.StopHook(hub.Shutdown)) },
 	),
 )
 

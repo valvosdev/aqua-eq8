@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -15,6 +16,9 @@ type UserMetadata struct {
 	Roles  []string
 
 	AccountID uuid.UUID
+	// SessionID and IssuedAt are what a long request needs to check its session again.
+	SessionID uuid.UUID
+	IssuedAt  time.Time
 	Extra     map[string]any
 }
 

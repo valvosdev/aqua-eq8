@@ -23,7 +23,8 @@ Water runs when the wrong person gets in, so the device side matters as much as 
   can be reversed by trying them all.
 - **A reused refresh token ends that whole session.** It means a copy exists. In the first 10 seconds it only gets "try again",
   because two browser tabs share one token.
-- **Every signed-in request checks its session** in the database, so signing out or blocking a user works at once.
+- **Every signed-in request checks its session** in the database, so signing out or blocking a user works at once. An open live
+  stream checks every 25 seconds.
 - **SQL never reaches the logs,** because its values hold email addresses.
 - **A password reset ends every session.** Access tokens issued before `sessions_revoked_at` are refused. The user
   gets an email saying the password was changed.

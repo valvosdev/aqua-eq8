@@ -29,7 +29,7 @@ const (
 // HandleEvent records what a device reported and settles the commands it answers. The events of one device must come one
 // after another. Hearing the same event twice changes nothing.
 func (s *ServiceImpl) HandleEvent(ctx context.Context, e Event) error {
-	err := s.store.InTx(ctx, func(tx Store) error {
+	err := s.inTx(ctx, func(tx Store) error {
 		d, err := tx.LockDeviceByAddress(ctx, e.From)
 		if err != nil {
 			return err
@@ -168,7 +168,7 @@ func (s *ServiceImpl) Tidy(ctx context.Context) error {
 func (s *ServiceImpl) tidyDevice(ctx context.Context, id uuid.UUID) error {
 	var d *device.Device
 	var closing []int
-	err := s.store.InTx(ctx, func(tx Store) (err error) {
+	err := s.inTx(ctx, func(tx Store) (err error) {
 		if d, err = tx.LockDevice(ctx, id); err != nil {
 			return err
 		}

@@ -50,17 +50,18 @@ type Service interface {
 }
 
 type ServiceImpl struct {
-	store   Store
-	gateway Gateway
-	logger  *slog.Logger
-	now     func() time.Time
-	lanes   *lanes
+	store    Store
+	gateway  Gateway
+	notifier Notifier
+	logger   *slog.Logger
+	now      func() time.Time
+	lanes    *lanes
 }
 
 var _ Service = (*ServiceImpl)(nil)
 
-func NewService(store Store, gateway Gateway, logger *slog.Logger, now func() time.Time) *ServiceImpl {
-	return &ServiceImpl{store: store, gateway: gateway, logger: logger, now: now, lanes: newLanes(logger, jobTimeout)}
+func NewService(store Store, gateway Gateway, notifier Notifier, logger *slog.Logger, now func() time.Time) *ServiceImpl {
+	return &ServiceImpl{store: store, gateway: gateway, notifier: notifier, logger: logger, now: now, lanes: newLanes(logger, jobTimeout)}
 }
 
 func (s *ServiceImpl) Devices(ctx context.Context, who Caller) ([]device.Device, error) {
@@ -130,6 +131,7 @@ func (s *ServiceImpl) command(ctx context.Context, who Caller, c device.Command,
 			// It is on its way, and "pending" settles like "sent". An error would invite the caller to send it again.
 			s.logger.ErrorContext(ctx, "a sent command could not be marked", "command", c.ID, "error", err)
 		}
+		s.notifier.Notify(ctx, Change{AccountID: d.AccountID, DeviceID: d.ID, Commands: []uuid.UUID{c.ID}})
 		s.logger.InfoContext(ctx, "command sent", "command", c.ID, "device", c.DeviceID, "kind", c.Kind, "zone", c.ZoneNumber, "seconds", c.Seconds)
 		return nil
 	})
@@ -142,7 +144,7 @@ func (s *ServiceImpl) command(ctx context.Context, who Caller, c device.Command,
 // save checks the command against what is known about the device. It returns the earlier command when the key was used
 // for the same request before.
 func (s *ServiceImpl) save(ctx context.Context, c *device.Command) (d *device.Device, earlier *device.Command, err error) {
-	err = s.store.InTx(ctx, func(tx Store) error {
+	err = s.inTx(ctx, func(tx Store) error {
 		if d, err = tx.LockDevice(ctx, c.DeviceID); err != nil {
 			return orNotFound(err, ErrDeviceNotFound)
 		}
@@ -226,7 +228,7 @@ func (s *ServiceImpl) send(ctx context.Context, d *device.Device, c *device.Comm
 
 // fail settles a command that wasn't confirmed. The valve may be open all the same, so "off" follows.
 func (s *ServiceImpl) fail(ctx context.Context, c *device.Command, reason string) error {
-	return s.store.InTx(ctx, func(tx Store) error {
+	return s.inTx(ctx, func(tx Store) error {
 		d, err := tx.LockDevice(ctx, c.DeviceID)
 		if err != nil {
 			return err

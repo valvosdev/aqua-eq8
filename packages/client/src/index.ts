@@ -10,6 +10,9 @@ export {
 } from "./dashboard/useDashboard";
 export { formatWhen } from "./dashboard/when";
 export { ForgotPasswordFlow, useForgotPassword } from "./forgotPassword/ForgotPasswordFlow";
+export {
+  createLiveUpdates, type Command, type CommandStatus, type Device, type DeviceZone, type LiveHandlers, type LiveUpdates,
+} from "./realtime/liveUpdates";
 export { createI18n } from "./i18n";
 export { errorText, type ErrorCode } from "./i18n/errorText";
 export { AuthProvider, useAuth, type PendingSignUp, type PendingStorage } from "./session/AuthContext";

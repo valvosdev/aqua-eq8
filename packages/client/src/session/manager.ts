@@ -100,6 +100,23 @@ export function createSessionManager(api: Api, store: RefreshTokenStore) {
     }
   }
 
+  /** Runs a call with an access token. It refreshes the token when needed, once. */
+  async function withToken<T>(call: (accessToken: string) => Promise<T>): Promise<T> {
+    if (state.status !== "signedIn") throw new ApiError("invalid_session", 401);
+    let { session } = state;
+    if (Date.now() >= expiresAt - MARGIN_MS) session = await refresh();
+    try {
+      return await call(session.accessToken);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) throw error;
+      // Someone else may have refreshed while this call was under way.
+      const current: SessionState = state;
+      const changed = current.status === "signedIn" && current.session.accessToken !== session.accessToken;
+      const next = changed ? current.session : await refresh();
+      return call(next.accessToken);
+    }
+  }
+
   return {
     state: () => state,
     subscribe(listener: () => void) {
@@ -127,21 +144,11 @@ export function createSessionManager(api: Api, store: RefreshTokenStore) {
       await forget("left");
     },
 
-    /** A call as the signed-in user. It refreshes the access token when needed, once. */
-    async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-      if (state.status !== "signedIn") throw new ApiError("invalid_session", 401);
-      let { session } = state;
-      if (Date.now() >= expiresAt - MARGIN_MS) session = await refresh();
-      try {
-        return await api.request<T>(method, path, body, session.accessToken);
-      } catch (error) {
-        if (!(error instanceof ApiError) || error.status !== 401) throw error;
-        // Someone else may have refreshed while this call was under way.
-        const current: SessionState = state;
-        const changed = current.status === "signedIn" && current.session.accessToken !== session.accessToken;
-        const next = changed ? current.session : await refresh();
-        return api.request<T>(method, path, body, next.accessToken);
-      }
-    },
+    /** A call as the signed-in user. */
+    request: <T>(method: string, path: string, body?: unknown): Promise<T> =>
+      withToken((accessToken) => api.request<T>(method, path, body, accessToken)),
+
+    /** A stream of events for the signed-in user. */
+    open: (path: string, signal: AbortSignal) => withToken((accessToken) => api.open(path, signal, accessToken)),
   };
 }

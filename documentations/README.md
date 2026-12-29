@@ -27,6 +27,7 @@ Legend: 🟢 exists today · 🟣 new, to be built · 🟠 open question
 | [US-03 Forgot password](user-stories/US-03-forgot-password.md) | Set a new password with an emailed code | US-01, US-02 |
 | [US-04 Dashboard (mocked)](user-stories/US-04-dashboard-mocked.md) | Watering dashboard on demo data | US-02 |
 | [US-05 Zone commands](user-stories/US-05-zone-commands.md) | Start and stop zones through the API and MQTT | US-02, FW-02, FW-03 |
+| [US-06 Live updates](user-stories/US-06-live-updates.md) | The apps hear at once what the controller reports | US-05 |
 
 ### Foundation
 

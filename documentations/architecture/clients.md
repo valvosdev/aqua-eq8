@@ -1,8 +1,8 @@
 # Mobile and web architecture
 
 Legend: 🟢 exists today · 🟣 new, to be built. The two apps and the shared package exist 🟢, with the start,
-sign-up, confirm-email, sign-in, forgot-password, dashboard and account screens. The dashboard shows demo data. The other screens and
-live data are 🟣.
+sign-up, confirm-email, sign-in, forgot-password, dashboard and account screens. The dashboard shows demo data. The shared code for
+live data exists 🟢, but no screen uses it yet. The other screens are 🟣.
 
 ## Stack
 
@@ -11,7 +11,7 @@ live data are 🟣.
 | Framework | Expo, React Native, TypeScript | React, Vite, TypeScript |
 | Navigation | Expo Router | React Router |
 | Server data | TanStack Query | TanStack Query |
-| Live updates | `react-native-sse` | `fetch` reading the stream, because the browser's `EventSource` can't send the access token as a header |
+| Live updates | `expo/fetch`, because React Native's own `fetch` can't read a stream | `fetch`, because the browser's `EventSource` can't send the access token as a header |
 | Refresh token kept in | `expo-secure-store` | `HttpOnly` cookie, invisible to scripts |
 | Access token kept in | Memory | Memory |
 | Tests | Jest, Testing Library | Vitest, Testing Library |
@@ -30,7 +30,7 @@ packages/client/        shared TypeScript, no UI
 ├── forgotPassword/     what the three reset steps share
 ├── signIn/             what the sign-in screen does
 ├── signUp/             what the sign-up and code screens do
-├── realtime/ 🟣        stream events, reconnect rules
+├── realtime/           stream events, reconnect rules
 └── dashboard/          DashboardSource, its demo version, what the dashboard does; API version 🟣
 ```
 
@@ -81,9 +81,12 @@ A password reset is kept in memory only, for as long as one of its three steps i
 
 ## Live data
 
-- Open the stream when signed in and in the foreground. Close it in the background.
+`createLiveUpdates` in `packages/client/src/realtime/liveUpdates.ts` does this for both apps, through the session manager's `open`.
+
+- Start it when signed in and in the foreground. Stop it in the background. After a sign-out it needs a new start.
 - Each connection starts with a `snapshot`, which replaces what the client holds. There is no gap to repair.
-- No ping for 60 s means the stream is dead. Reconnect after 1, 2, 4 … up to 30 s, with some randomness.
+- Nothing for 60 s means the stream is dead. Reconnect after 1, 2, 4 … up to 30 s, with some randomness.
+- The server ends each stream after 10 minutes. The next one opens at once, and nothing is shown as old.
 - While disconnected, show the last known state **as old**: greyed, with "Last updated 3 min ago".
 
 ## Controlling a valve

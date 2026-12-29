@@ -39,11 +39,7 @@ func (h *DeviceHandler) List(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	out := make([]any, len(devices))
-	for i := range devices {
-		out[i] = deviceBody(&devices[i])
-	}
-	return c.JSON(nhttp.StatusOK, map[string]any{"devices": out})
+	return c.JSON(nhttp.StatusOK, devicesBody(devices))
 }
 
 func (h *DeviceHandler) Get(c *echo.Context) error {
@@ -133,6 +129,14 @@ func callerAndID(c *echo.Context, notFound error) (who watering.Caller, id uuid.
 		return who, id, notFound
 	}
 	return who, id, nil
+}
+
+func devicesBody(devices []device.Device) map[string]any {
+	out := make([]any, len(devices))
+	for i := range devices {
+		out[i] = deviceBody(&devices[i])
+	}
+	return map[string]any{"devices": out}
 }
 
 func deviceBody(d *device.Device) map[string]any {

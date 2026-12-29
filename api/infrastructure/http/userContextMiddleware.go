@@ -49,6 +49,8 @@ func ContextSetterMiddleware(sessions SessionChecker) echo.MiddlewareFunc {
 			meta := UserMetadata{
 				UserID:    claims.UserID,
 				AccountID: claims.AccountID,
+				SessionID: claims.SessionID,
+				IssuedAt:  claims.IssuedAt.Time,
 				Roles:     claims.Roles,
 				Extra: map[string]any{
 					"name": claims.Name,

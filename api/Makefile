@@ -1,6 +1,7 @@
 COMPOSE := docker compose -f ../deployment/compose/compose.yaml
 WITH_ENV := set -a; . ./.env; set +a;
 export AQUA_TEST_DATABASE_URL ?= postgres://aqua:aqua-local@localhost:5432/aqua?sslmode=disable
+export AQUA_TEST_REDIS_ADDRESS ?= localhost:6379
 export AQUA_TEST_MQTT_ADDRESS ?= localhost:8883
 export AQUA_TEST_MQTT_CERTS ?= $(abspath ../deployment/compose/certs)
 

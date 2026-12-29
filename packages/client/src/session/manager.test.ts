@@ -173,3 +173,32 @@ test("signing out during a refresh: its answer doesn't sign in again", async () 
   expect(manager.state()).toEqual({ status: "signedOut", because: "left" });
   expect(kept.token).toBeUndefined();
 });
+
+test("a stream opens with a fresh token, and its errors are the API's", async () => {
+  const calls: string[] = [];
+  let status = 401;
+  const fetch = async (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith("/auth/refresh")) {
+      return new Response(JSON.stringify({ access_token: "A1", refresh_token: "R1", expires_in_seconds: 900, user, account }));
+    }
+    const headers = init.headers as Record<string, string>;
+    calls.push(`${path} ${headers.Authorization} ${headers.Accept}`);
+    if (headers.Authorization === "Bearer A0" || status !== 200) {
+      return new Response(JSON.stringify({ code: status === 401 ? "unauthorized" : "internal" }), { status });
+    }
+    return new Response("event: ping\ndata: {}\n\n", { headers: { "Content-Type": "text/event-stream" } });
+  };
+  const store = { load: async () => undefined, save: async () => undefined, clear: async () => undefined };
+  const manager = createSessionManager(createApi({ baseUrl: "https://api.test", client: "mobile", streamFetch: fetch as typeof globalThis.fetch, fetch: fetch as typeof globalThis.fetch }), store);
+  const open = () => manager.open("/s", new AbortController().signal);
+  await expect(open()).rejects.toMatchObject({ code: "invalid_session" });
+  await manager.signIn(session);
+
+  const first = open();
+  status = 200;
+  expect(await new Response(await first).text()).toContain("ping");
+  expect(calls).toEqual(["/s Bearer A0 text/event-stream", "/s Bearer A1 text/event-stream"]);
+  status = 500;
+  await expect(open()).rejects.toMatchObject({ code: "internal", status: 500 });
+});

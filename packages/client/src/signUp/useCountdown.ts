@@ -1,19 +1,17 @@
-import { useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
-/** Whole seconds left until a moment. It compares clock times, so a phone that slept shows the right number. */
+function everySecond(tick: () => void) {
+  const timer = setInterval(tick, 1000);
+  return () => clearInterval(timer);
+}
+
+/**
+ * Whole seconds left until a moment. It compares clock times, so a phone that slept shows the right number, and reads the
+ * clock at every render, so a countdown never starts a second too high.
+ */
 export function useCountdown(until: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    // At once as well: `now` can be a second old when a countdown starts, which would show 1:01 for a minute.
-    const first = setTimeout(tick, 0);
-    const timer = setInterval(tick, 1000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(timer);
-    };
-  }, [until]);
-  return Math.max(0, Math.ceil((until - now) / 1000));
+  const left = useCallback(() => Math.max(0, Math.ceil((until - Date.now()) / 1000)), [until]);
+  return useSyncExternalStore(everySecond, left, left);
 }
 
 /** 65 → "1:05" */

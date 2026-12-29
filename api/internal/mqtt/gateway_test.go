@@ -43,6 +43,10 @@ func eventually(t *testing.T, what string, ok func() bool) {
 	t.Fatalf("still not: %s", what)
 }
 
+type silent struct{}
+
+func (silent) Notify(context.Context, watering.Change) {}
+
 // system is everything but HTTP: database, service, gateway, a real broker and a simulated device.
 type system struct {
 	*watering.ServiceImpl
@@ -67,7 +71,7 @@ func newSystem(t *testing.T, api mqtt.Options, master int, delay time.Duration) 
 		t.Fatal(err)
 	}
 	gateway := mqtt.NewGateway(api, uuid.NewString(), logger) // its own group: other tests must not take the events
-	s.ServiceImpl = watering.NewService(store, gateway, logger, time.Now)
+	s.ServiceImpl = watering.NewService(store, gateway, silent{}, logger, time.Now)
 	if err := gateway.Start(s.HandleEvent); err != nil {
 		t.Fatal(err)
 	}

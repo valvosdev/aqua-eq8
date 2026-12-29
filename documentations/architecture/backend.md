@@ -35,7 +35,7 @@ flowchart TD
 | `watering` 🟢 | Reads devices and zones; validates, stores, sends and settles commands; closes zones on time | US-05 |
 | `device` 🟣 | Settings, claiming. Until then `cmd/device` adds a device | Later |
 | `schedule` 🟣 | Stores and syncs schedules | Later |
-| `realtime` 🟣 | Redis to SSE | Later |
+| `realtime` 🟢 | Changes through Redis to the open streams | US-06 |
 
 ## REST API
 
@@ -58,7 +58,7 @@ Base path `/api/v1`. JSON in `snake_case`, times in UTC (RFC 3339), ids are UUID
 | `POST /devices/{id}/stop` | Owner, operator | US-05 |
 | `GET /commands/{id}` | Member | US-05 |
 | `GET`, `PUT /devices/{id}/schedules/{slot}` | Member reads; owner, operator writes | Later |
-| `GET /stream` | Signed in | Later |
+| `GET /stream` | Signed in | US-06 |
 
 ### Errors
 
@@ -136,24 +136,27 @@ commands, and `seq` from firmware contract v1, so an older report can't overwrit
 | Target | Value | Measured on 29 Dec 2026, everything on one laptop |
 | --- | --- | --- |
 | Request received → broker has the command | p95 under 300 ms | 191 ms, with 50 simulated devices at once |
-| Device state received → on the user's screen | p95 under 500 ms | Not yet: needs SSE |
+| Device state received → on the user's screen | p95 under 500 ms | 208 ms until the app has it, with 50 simulated devices at once |
 | Commands in parallel, different devices | 200 per second on one replica | About 450 per second |
 
-## Live updates
+## Live updates 🟢
 
-`GET /api/v1/stream` is a Server-Sent Events stream for the caller's account.
+`GET /api/v1/stream` is a Server-Sent Events stream for the caller's account ([US-06](../user-stories/US-06-live-updates.md)).
 
 | Event | Data |
 | --- | --- |
-| `snapshot` | Devices and zones, sent first on every connection |
-| `device` | Online or offline, last seen |
-| `zone` | Device, zone, state, end time |
-| `command` | Command id and status |
+| `snapshot` | All devices with their zones: first on every connection, and again after Redis was away |
+| `device` | One device's whole state, whenever it or a zone changed |
+| `command` | A command's whole state |
 | `ping` | Every 25 s, so clients and proxies know it is alive |
 
-The replica that receives a device message writes PostgreSQL, then publishes to Redis `account:{id}`. Every replica passes it to
-the streams it holds. A lost message is repaired by the next snapshot. The server ends each stream after 10 minutes and the client
-reconnects with a fresh token.
+- **Changes are announced after they are saved**, from the watering use case. The message in the Redis channel `aqua:changes` holds only
+  ids. Every replica gets it and wakes the account's streams.
+- **Each stream reads the current state itself**, with the account's filter. A slow stream gets several changes as one, holds nobody up
+  and never shows an older state after a newer one.
+- **Without Redis**, the replica that handled a change still tells its own streams.
+- **A stream ends** after 10 minutes, so the client returns with a fresh token; with its session, checked at every ping; when the user
+  opens an eleventh; and at once when the API stops.
 
 ## Quality bar
 

@@ -27,8 +27,8 @@ var Module = fx.Module("mqtt",
 			return NewGateway(OptionsFrom(cfg), "aqua-api", logger)
 		},
 		func(g *Gateway) health.Broker { return g },
-		func(store watering.Store, g *Gateway, logger *slog.Logger) *watering.ServiceImpl {
-			return watering.NewService(store, g, logger, time.Now)
+		func(store watering.Store, g *Gateway, n watering.Notifier, logger *slog.Logger) *watering.ServiceImpl {
+			return watering.NewService(store, g, n, logger, time.Now)
 		},
 		func(s *watering.ServiceImpl) watering.Service { return s },
 	),

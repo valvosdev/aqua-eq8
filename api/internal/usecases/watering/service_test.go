@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -30,6 +31,7 @@ type world struct {
 	mu   sync.Mutex
 	now  time.Time
 	sent []string
+	news []watering.Change
 	fail error
 	// away is a broker without a connection.
 	away bool
@@ -56,7 +58,7 @@ func newWorld(t *testing.T, master int) *world {
 
 // restarted is the service as after a restart of the API: only the database is left.
 func (w *world) restarted() *watering.ServiceImpl {
-	return watering.NewService(w.store, w, logging.New(&bytes.Buffer{}, "error"), func() time.Time {
+	return watering.NewService(w.store, w, w, logging.New(&bytes.Buffer{}, "error"), func() time.Time {
 		w.mu.Lock()
 		defer w.mu.Unlock()
 		return w.now
@@ -74,6 +76,26 @@ func (w *world) record(format string, args ...any) error {
 	}
 	w.sent = append(w.sent, fmt.Sprintf(format, args...))
 	return nil
+}
+
+func (w *world) Notify(_ context.Context, c watering.Change) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.news = append(w.news, c)
+}
+
+// expectNews compares what was announced since the last call: whether the device changed, and which commands.
+func (w *world) expectNews(want ...watering.Change) {
+	w.t.Helper()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for i := range want {
+		want[i].AccountID, want[i].DeviceID = w.who.AccountID, w.device.ID
+	}
+	if !reflect.DeepEqual(w.news, want) {
+		w.t.Fatalf("announced %+v, want %+v", w.news, want)
+	}
+	w.news = nil
 }
 
 func (w *world) Connected() bool { return !w.away }
@@ -515,4 +537,26 @@ func TestMasterChangeAndUnknownDevice(t *testing.T) {
 	if err := w.HandleEvent(t.Context(), watering.Event{From: device.Address{Tenant: "T", Device: "X"}, Zone: 1, Kind: watering.ZoneOn}); err != nil {
 		t.Error(err)
 	}
+}
+
+func TestChangesAreAnnounced(t *testing.T) {
+	w := newWorld(t, 0)
+	c := w.start(3, 600)
+	only := []uuid.UUID{c.ID}
+	w.expectNews(watering.Change{Device: true, Commands: only}, watering.Change{Commands: only}) // saved, then sent
+	w.report(watering.ZoneOn, 3)
+	w.expectNews(watering.Change{Device: true, Commands: only})
+	w.report(watering.ZoneOn, 5) // a button
+	w.expectNews(watering.Change{Device: true})
+
+	if _, err := w.Start(t.Context(), w.who, w.device.ID, 3, 600, ""); !errors.Is(err, watering.ErrAlreadyOn) {
+		t.Fatal(err)
+	}
+	w.pass(time.Second)
+	w.expectNews()
+
+	c = w.start(4, 600)
+	w.news = nil
+	w.pass(5 * time.Second)
+	w.expectNews(watering.Change{Device: true, Commands: []uuid.UUID{c.ID}}) // no answer
 }
