@@ -16,6 +16,7 @@ const refuse = (status: number, code: string, extra = {}) => ({ status, body: { 
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   calls.length = 0;
   answers = { register: registered, verify: session, resend: { status: 200, body: { code_sent: true, expires_in_seconds: 600 } } };
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {

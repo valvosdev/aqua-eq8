@@ -4,6 +4,10 @@ import "github.com/valvosdev/aqua-eq8/api/infrastructure/apperr"
 
 var (
 	ErrInvalidCredentials = apperr.New(apperr.Unauthorized, "invalid_credentials", "Email or password is incorrect.")
+	ErrAccountLocked      = apperr.New(apperr.Locked, "account_locked", "Too many wrong passwords. Try again later.")
+	ErrEmailUnverified    = apperr.New(apperr.Forbidden, "email_unverified", "Confirm your email first.")
+	ErrInvalidSession     = apperr.New(apperr.Unauthorized, "invalid_session", "Your session has ended. Sign in again.")
+	ErrRefreshConflict    = apperr.New(apperr.Conflict, "refresh_conflict", "This session was refreshed a moment ago. Try again.")
 	ErrUserDisabled       = apperr.New(apperr.Forbidden, "user_disabled", "This user is disabled.")
 
 	ErrInvalidName      = apperr.New(apperr.Validation, "invalid_name", "Enter your name, up to 100 characters.")

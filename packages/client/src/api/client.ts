@@ -15,11 +15,12 @@ export type Api = ReturnType<typeof createApi>;
 export function createApi({ baseUrl, client, timeoutMs = 10_000, fetch: send = (...args) => fetch(...args) }: ApiOptions) {
   const root = baseUrl.replace(/\/+$/, "");
 
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function request<T>(method: string, path: string, body?: unknown, accessToken?: string): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const headers: Record<string, string> = { Accept: "application/json" };
     if (client === "web") headers["X-Client"] = "web";
+    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
     let response: Response;
@@ -50,6 +51,9 @@ export function createApi({ baseUrl, client, timeoutMs = 10_000, fetch: send = (
   }
 
   return {
+    client,
+    /** Any call. Signed-in ones go through the SessionManager, which knows the access token. */
+    request,
     get: <T>(path: string) => request<T>("GET", path),
     post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
     /** Resolves when the API answers. */

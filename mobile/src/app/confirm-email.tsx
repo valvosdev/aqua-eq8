@@ -10,10 +10,8 @@ import { FormScreen } from "../components/FormScreen";
 import { Text } from "../components/Text";
 
 export default function ConfirmEmailScreen() {
-  const { session, pending } = useAuth();
-  if (pending) return <ConfirmEmail pending={pending} />;
-  // Once confirmed, this screen is on its way out.
-  return session ? null : <Redirect href="/sign-up" />;
+  const { pending } = useAuth();
+  return pending ? <ConfirmEmail pending={pending} /> : <Redirect href="/sign-up" />;
 }
 
 function ConfirmEmail({ pending }: { pending: PendingSignUp }) {
@@ -24,9 +22,8 @@ function ConfirmEmail({ pending }: { pending: PendingSignUp }) {
   const waiting = form.waitSeconds > 0;
 
   async function submit() {
-    const result = await form.submit();
-    if (result === "confirmed") router.dismissTo("/");
-    else if (result === "refused") input.current?.focus();
+    // Once confirmed, the layout moves on.
+    if ((await form.submit()) === "refused") input.current?.focus();
   }
 
   return (
@@ -54,6 +51,13 @@ function ConfirmEmail({ pending }: { pending: PendingSignUp }) {
         <Text color="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">
           {errorText(t, form.failure)}
         </Text>
+      )}
+      {form.alreadyConfirmed && (
+        <Button
+          kind="link"
+          label={t("confirmEmail.signIn")}
+          onPress={() => router.dismissTo({ pathname: "/sign-in", params: { email: pending.email } })}
+        />
       )}
       <Button label={form.busy ? t("confirmEmail.busy") : t("confirmEmail.submit")} busy={form.busy} onPress={() => void submit()} />
       <Button

@@ -6,8 +6,7 @@ import { useApi } from "../api";
 import { Field } from "../components/Field";
 
 export function ConfirmEmailScreen() {
-  const { session, pending } = useAuth();
-  if (session) return <Navigate to="/" replace />;
+  const { pending } = useAuth();
   if (!pending) return <Navigate to="/sign-up" replace />;
   return <ConfirmEmail pending={pending} />;
 }
@@ -51,6 +50,11 @@ function ConfirmEmail({ pending }: { pending: PendingSignUp }) {
           <p role="alert" className="failure">
             {errorText(t, form.failure)}
           </p>
+        )}
+        {form.alreadyConfirmed && (
+          <Link className="text-link" to="/sign-in" state={{ email: pending.email }}>
+            {t("confirmEmail.signIn")}
+          </Link>
         )}
         <button className="button" aria-disabled={form.busy}>
           {form.busy ? t("confirmEmail.busy") : t("confirmEmail.submit")}

@@ -1,7 +1,7 @@
 # Mobile and web architecture
 
 Legend: 🟢 exists today · 🟣 new, to be built. The two apps and the shared package exist 🟢, with the start,
-sign-up and confirm-email screens. The other screens, staying signed in and live data are 🟣.
+sign-up, confirm-email and sign-in screens. The dashboard is a placeholder. The other screens and live data are 🟣.
 
 ## Stack
 
@@ -25,7 +25,8 @@ packages/client/        shared TypeScript, no UI
 ├── i18n/               all visible text
 ├── theme/              colours, spacing, type sizes
 ├── validation/         email, password and code rules
-├── session/            sign-in state; token refresh 🟣
+├── session/            sign-in state, token refresh
+├── signIn/             what the sign-in screen does
 ├── signUp/             what the sign-up and code screens do
 ├── realtime/ 🟣        stream events, reconnect rules
 └── dashboard/ 🟣       DashboardSource, mock and API versions
@@ -62,6 +63,13 @@ The API accepts browsers only from the address in `AQUA_PUBLIC_APP_URL`.
 The web app reads the API address from `/config.json` when it starts, not when it is built, so self-hosters can use the published image. The mobile app
 uses `api.valvos.dev`; choosing another server is open question O8 in [System architecture](system-architecture.md#open-questions).
 
+All of this is in `packages/client/src/session/manager.ts`. Signed-in calls go through its `request`.
+
+If the server can't be reached at the start, the app says so and offers "Try again"; nobody is signed out for that. Signing out needs
+the server too, otherwise the session would live on there.
+
+The web app remembers in `localStorage` only that a session exists, so a first-time visitor doesn't wait for a refresh. On the phone
+the refresh token is kept from other devices' backups.
 
 An unfinished sign-up survives a reload on the web, in `sessionStorage` for that tab. On mobile it lives in memory: if the phone closes
 the app before the code is entered, the user signs up again. The access token is never stored.

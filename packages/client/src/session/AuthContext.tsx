@@ -1,8 +1,11 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import type { Registration, Session } from "../api/registration";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { Registration } from "../api/registration";
+import type { Session } from "../api/session";
+import type { SessionManager, SessionState } from "./manager";
 
 /** A sign-up whose email isn't confirmed yet. */
 export interface PendingSignUp extends Registration {
+  /** Empty when the user came here by signing in. */
   name: string;
   /** When another code may be asked for, in milliseconds since 1970. */
   resendAt: number;
@@ -15,20 +18,31 @@ export interface PendingStorage {
 }
 
 interface Auth {
-  /** Held in memory only. */
+  state: SessionState;
   session: Session | undefined;
   pending: PendingSignUp | undefined;
   startSignUp: (pending: PendingSignUp) => void;
   /** Changes the pending sign-up, unless another one has replaced it meanwhile. */
   updateSignUp: (verificationToken: string, change: Partial<PendingSignUp>) => void;
-  signIn: (session: Session) => void;
+  signIn: (session: Session) => Promise<void>;
+  signOut: () => Promise<void>;
+  /** Tries again when the server didn't answer at the start. */
+  restore: () => Promise<void>;
 }
 
 const AuthContext = createContext<Auth | null>(null);
 
-export function AuthProvider({ storage, children }: { storage?: PendingStorage; children: ReactNode }) {
-  const [session, setSession] = useState<Session>();
+interface Props {
+  sessions: SessionManager;
+  storage?: PendingStorage;
+  children: ReactNode;
+}
+
+export function AuthProvider({ sessions, storage, children }: Props) {
+  const state = useSyncExternalStore(sessions.subscribe, sessions.state, sessions.state);
   const [pending, setPending] = useState(() => storage?.load());
+
+  useEffect(() => void sessions.restore(), [sessions]);
 
   const startSignUp = useCallback(
     (next: PendingSignUp) => {
@@ -48,17 +62,26 @@ export function AuthProvider({ storage, children }: { storage?: PendingStorage; 
     [storage],
   );
   const signIn = useCallback(
-    (next: Session) => {
+    async (next: Session) => {
+      await sessions.signIn(next);
       storage?.save(undefined);
       setPending(undefined);
-      setSession(next);
     },
-    [storage],
+    [sessions, storage],
   );
 
-  const auth = useMemo(
-    () => ({ session, pending, startSignUp, updateSignUp, signIn }),
-    [session, pending, startSignUp, updateSignUp, signIn],
+  const auth = useMemo<Auth>(
+    () => ({
+      state,
+      session: state.status === "signedIn" ? state.session : undefined,
+      pending,
+      startSignUp,
+      updateSignUp,
+      signIn,
+      signOut: sessions.signOut,
+      restore: sessions.restore,
+    }),
+    [state, pending, startSignUp, updateSignUp, signIn, sessions],
   );
   return <AuthContext value={auth}>{children}</AuthContext>;
 }

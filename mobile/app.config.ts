@@ -23,12 +23,14 @@ const config: ExpoConfig = {
   slug: "aqua-eq8",
   version: "0.1.0",
   scheme: profile.scheme,
+  platforms: ["ios", "android"], // the web app is in web/
   orientation: "portrait",
   userInterfaceStyle: "automatic",
   ios: { bundleIdentifier: profile.id, supportsTablet: true },
   android: { package: profile.id },
   plugins: [
     "expo-router",
+    "expo-secure-store", // keeps the refresh token out of Android backups
     ["expo-splash-screen", { backgroundColor: "#f4f6f5", dark: { backgroundColor: "#101614" } }],
   ],
 };

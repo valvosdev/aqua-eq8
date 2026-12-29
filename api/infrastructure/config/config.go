@@ -60,6 +60,9 @@ type (
 		MaxCodeAttempts int           `env:"AQUA_AUTH_MAX_CODE_ATTEMPTS" envDefault:"5"`
 		// MaxCodeSends is per user and hour.
 		MaxCodeSends int `env:"AQUA_AUTH_MAX_CODE_SENDS" envDefault:"5"`
+		// MaxLoginFailures is wrong passwords in a row before the account is locked for Lockout.
+		MaxLoginFailures int           `env:"AQUA_AUTH_MAX_LOGIN_FAILURES" envDefault:"5"`
+		Lockout          time.Duration `env:"AQUA_AUTH_LOCKOUT" envDefault:"15m"`
 		// RateLimit is requests to /auth/* per minute from one address.
 		RateLimit int `env:"AQUA_AUTH_RATE_LIMIT" envDefault:"20"`
 	}
@@ -174,6 +177,8 @@ func (c *Config) problems() (out []string) {
 		"AQUA_AUTH_CODE_TTL":            c.Auth.CodeTTL > 0,
 		"AQUA_AUTH_MAX_CODE_ATTEMPTS":   c.Auth.MaxCodeAttempts > 0,
 		"AQUA_AUTH_MAX_CODE_SENDS":      c.Auth.MaxCodeSends > 0,
+		"AQUA_AUTH_MAX_LOGIN_FAILURES":  c.Auth.MaxLoginFailures > 0,
+		"AQUA_AUTH_LOCKOUT":             c.Auth.Lockout > 0,
 		"AQUA_AUTH_RATE_LIMIT":          c.Auth.RateLimit > 0,
 	} {
 		if !ok {

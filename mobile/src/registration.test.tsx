@@ -20,6 +20,7 @@ beforeEach(() => {
     if (url.endsWith("/health")) return new Response("{}");
     const path = url.split("/").pop()!;
     calls.push({ path, body: JSON.parse(init!.body as string) });
+    if (path === "logout") return new Response(null, { status: 204 });
     return new Response(JSON.stringify(answers[path]!.body), { status: answers[path]!.status });
   }) as unknown as typeof fetch;
 });
@@ -41,10 +42,13 @@ test("signs up, confirms and is signed in", async () => {
   await fireEvent.changeText(screen.getByLabelText("Code"), "123 456");
   await press("Confirm email");
   expect(await screen.findByText("Welcome, Ana Pop")).toBeTruthy();
-  await waitFor(() => expect(screen).toHavePathname("/"));
+  await waitFor(() => expect(screen).toHavePathname("/dashboard"));
+  await press("Sign out");
+  expect(await screen.findByText("Your garden, watered")).toBeTruthy();
   expect(calls).toEqual([
     { path: "register", body: { name: "Ana Pop", email: "ana@example.com", password: "correct horse" } },
     { path: "verify", body: { verification_token: "T1", code: "123456" } },
+    { path: "logout", body: { refresh_token: "R" } },
   ]);
 });
 

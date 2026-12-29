@@ -10,9 +10,11 @@ import (
 
 	"github.com/labstack/echo/v5"
 	"github.com/valvosdev/aqua-eq8/api/infrastructure/config"
+	khttp "github.com/valvosdev/aqua-eq8/api/infrastructure/http"
 	"github.com/valvosdev/aqua-eq8/api/internal/health"
 	"github.com/valvosdev/aqua-eq8/api/internal/http"
 	v1 "github.com/valvosdev/aqua-eq8/api/internal/http/v1"
+	"github.com/valvosdev/aqua-eq8/api/internal/usecases/authentication"
 	"go.uber.org/fx"
 )
 
@@ -28,6 +30,7 @@ var Module = fx.Options(
 
 	// HTTP handlers register their own routes
 	fx.Provide(
+		func(s authentication.AuthService) khttp.SessionChecker { return s },
 		http.AsHTTPHandler(v1.NewAuthHandler),
 	),
 	fx.Invoke(

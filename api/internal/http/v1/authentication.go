@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"errors"
 	"log/slog"
 	nhttp "net/http"
 	"time"
@@ -18,10 +19,16 @@ const refreshCookie = "aqua_refresh"
 type AuthHandler struct {
 	service authentication.AuthService
 	limit   echo.MiddlewareFunc
+	// sessionLimit counts apart: refresh tokens can't be guessed, and reloading a page must not use up sign-in tries.
+	sessionLimit echo.MiddlewareFunc
 }
 
 func NewAuthHandler(cfg *config.Config, s authentication.AuthService, hits khttp.HitCounter, logger *slog.Logger) *AuthHandler {
-	return &AuthHandler{service: s, limit: khttp.RateLimit(hits, "auth", cfg.Auth.RateLimit, logger)}
+	return &AuthHandler{
+		service:      s,
+		limit:        khttp.RateLimit(hits, "auth", cfg.Auth.RateLimit, logger),
+		sessionLimit: khttp.RateLimit(hits, "session", cfg.Auth.RateLimit, logger),
+	}
 }
 
 func (h *AuthHandler) RegisterRoutes(groups http.RouterGroups) {
@@ -32,6 +39,12 @@ func (h *AuthHandler) RegisterRoutes(groups http.RouterGroups) {
 		authGroup.POST("/resend", h.Resend)
 		authGroup.POST("/login", h.Login)
 	}
+	sessionGroup := groups.Public.Group("/auth", h.sessionLimit, noStore)
+	{
+		sessionGroup.POST("/refresh", h.Refresh)
+		sessionGroup.POST("/logout", h.Logout)
+	}
+	groups.Protected.GET("/me", h.Me, noStore)
 }
 
 func (h *AuthHandler) Register(c *echo.Context) error {
@@ -99,19 +112,87 @@ func (h *AuthHandler) Login(c *echo.Context) error {
 	return sendSession(c, session)
 }
 
+func (h *AuthHandler) Refresh(c *echo.Context) error {
+	token, err := refreshToken(c)
+	if err != nil {
+		return err
+	}
+	session, err := h.service.Refresh(c.Request().Context(), token)
+	if err != nil {
+		if isWeb(c) && errors.Is(err, authentication.ErrInvalidSession) {
+			setRefreshCookie(c, "", -1)
+		}
+		return err
+	}
+	return sendSession(c, session)
+}
+
+func (h *AuthHandler) Logout(c *echo.Context) error {
+	token, err := refreshToken(c)
+	if err != nil {
+		return err
+	}
+	if err := h.service.Logout(c.Request().Context(), token); err != nil {
+		return err
+	}
+	if isWeb(c) {
+		setRefreshCookie(c, "", -1)
+	}
+	return c.NoContent(nhttp.StatusNoContent)
+}
+
+func (h *AuthHandler) Me(c *echo.Context) error {
+	who, ok := khttp.UserMetadataFromContext(c.Request().Context())
+	if !ok {
+		return authentication.ErrInvalidSession
+	}
+	p, err := h.service.Me(c.Request().Context(), who.UserID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(nhttp.StatusOK, profileBody(*p))
+}
+
+func isWeb(c *echo.Context) bool { return c.Request().Header.Get("X-Client") == "web" }
+
+// refreshToken reads the token from the cookie for the web app and from the body for others. Missing is an empty token,
+// which no session has.
+func refreshToken(c *echo.Context) (string, error) {
+	if isWeb(c) {
+		cookie, err := c.Cookie(refreshCookie)
+		if err != nil {
+			return "", nil
+		}
+		return cookie.Value, nil
+	}
+	var req struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	err := c.Bind(&req)
+	return req.RefreshToken, err
+}
+
+// setRefreshCookie sets the cookie, or removes it when maxAge is negative.
+func setRefreshCookie(c *echo.Context, value string, maxAge int) {
+	c.SetCookie(&nhttp.Cookie{
+		Name: refreshCookie, Value: value, Path: "/api/v1/auth", MaxAge: maxAge,
+		HttpOnly: true, Secure: true, SameSite: nhttp.SameSiteStrictMode,
+	})
+}
+
+func profileBody(p authentication.Profile) map[string]any {
+	return map[string]any{
+		"user":    map[string]any{"id": p.UserID, "name": p.Name, "email": p.Email},
+		"account": map[string]any{"id": p.AccountID, "name": p.AccountName, "role": p.Role},
+	}
+}
+
 // sendSession answers with a signed-in session. The web app gets its refresh token only as a cookie.
 func sendSession(c *echo.Context, s *authentication.Session) error {
-	body := map[string]any{
-		"access_token":       s.AccessToken,
-		"expires_in_seconds": seconds(s.AccessExpiresIn),
-		"user":               map[string]any{"id": s.UserID, "name": s.Name, "email": s.Email},
-		"account":            map[string]any{"id": s.AccountID, "name": s.AccountName, "role": s.Role},
-	}
-	if c.Request().Header.Get("X-Client") == "web" {
-		c.SetCookie(&nhttp.Cookie{
-			Name: refreshCookie, Value: s.RefreshToken, Path: "/api/v1/auth", MaxAge: seconds(s.RefreshExpiresIn),
-			HttpOnly: true, Secure: true, SameSite: nhttp.SameSiteStrictMode,
-		})
+	body := profileBody(s.Profile)
+	body["access_token"], body["expires_in_seconds"] = s.AccessToken, seconds(s.AccessExpiresIn)
+	if isWeb(c) {
+		setRefreshCookie(c, s.RefreshToken, seconds(s.RefreshExpiresIn))
 	} else {
 		body["refresh_token"] = s.RefreshToken
 	}

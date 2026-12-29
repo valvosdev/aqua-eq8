@@ -5,8 +5,7 @@
     "body": "Open and close valves, and see what each zone is doing.",
     "connected": "Connected to the server",
     "createAccount": "Create account",
-    "welcome": "Welcome, {{name}}",
-    "signedInAs": "You're signed in as {{email}}."
+    "signIn": "Sign in"
   },
   "connection": {
     "checking": "Connecting to the server…",
@@ -36,7 +35,9 @@
   "signUp": {
     "title": "Create your account",
     "submit": "Create account",
-    "busy": "Creating account…"
+    "busy": "Creating account…",
+    "haveAccount": "Already have an account?",
+    "signIn": "Sign in"
   },
   "confirmEmail": {
     "title": "Confirm your email",
@@ -47,7 +48,8 @@
     "busy": "Confirming…",
     "resend": "Send a new code",
     "resendIn": "Send a new code in {{time}}",
-    "differentEmail": "Use a different email"
+    "differentEmail": "Use a different email",
+    "signIn": "Sign in"
   },
   "errors": {
     "invalid_name": "Enter your name, up to 100 characters.",
@@ -67,6 +69,25 @@
     "rate_limited_other": "Too many tries. Try again in {{count}} minutes.",
     "unreachable": "Can't reach the server. Check your internet connection and try again.",
     "timeout": "The server took too long to answer. Try again.",
-    "unexpected": "Something went wrong on our side. Try again in a moment."
+    "unexpected": "Something went wrong on our side. Try again in a moment.",
+    "password_missing": "Enter your password.",
+    "invalid_credentials": "Email or password is incorrect.",
+    "user_disabled": "This account is blocked. Contact whoever runs this server."
+  },
+  "home": {
+    "welcome": "Welcome, {{name}}",
+    "signedInAs": "You're signed in as {{email}}.",
+    "signOut": "Sign out",
+    "signingOut": "Signing out…"
+  },
+  "signIn": {
+    "title": "Sign in",
+    "submit": "Sign in",
+    "busy": "Signing in…",
+    "noAccount": "New here?",
+    "createAccount": "Create account",
+    "sessionEnded": "Your session has ended. Sign in again.",
+    "locked": "Too many wrong passwords. This account is locked for a while.",
+    "lockedFor": "You can try again in {{time}}."
   }
 }

@@ -23,6 +23,7 @@ type RouterParams struct {
 	Echo         *echo.Echo
 	Health       *health.Service
 	Cfg          *config.Config
+	Sessions     khttp.SessionChecker
 	HttpHandlers []HttpHandler `group:"handlers"`
 }
 
@@ -82,7 +83,7 @@ func NewHttpRouter(p RouterParams) {
 		SigningKey: token.Key(p.Cfg.JWT.Secret, token.Access),
 		//TokenLookup: "header:x-auth-token",
 	})
-	protectedGroup := v1g.Group("", jwtMiddleware, khttp.ContextSetterMiddleware())
+	protectedGroup := v1g.Group("", jwtMiddleware, khttp.ContextSetterMiddleware(p.Sessions))
 
 	groups := RouterGroups{
 		Public:    publicGroup,

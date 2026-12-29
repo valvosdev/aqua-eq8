@@ -37,7 +37,7 @@ export function useConfirmEmail(api: Api, { verificationToken, resendAt }: Pendi
       setProblem(incomplete);
       if (incomplete) return "refused";
       try {
-        signIn(await verifyEmail(api, verificationToken, code));
+        await signIn(await verifyEmail(api, verificationToken, code));
         return "confirmed";
       } catch (error) {
         const refusal = codeOf(error);
@@ -70,5 +70,8 @@ export function useConfirmEmail(api: Api, { verificationToken, resendAt }: Pendi
     });
   }
 
-  return { code, problem, failure, resent, busy, resending, waitSeconds, change, submit, resend };
+  /** The way on is to sign in. */
+  const alreadyConfirmed = failure === "already_confirmed";
+
+  return { code, alreadyConfirmed, problem, failure, resent, busy, resending, waitSeconds, change, submit, resend };
 }

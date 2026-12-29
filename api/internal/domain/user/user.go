@@ -29,6 +29,17 @@ type User struct {
 	CodeAttempts         int // wrong tries against the live code
 	CodeSends            int // codes made since CodeSendsWindowStart
 	CodeSendsWindowStart *time.Time
+
+	FailedLoginCount int // wrong passwords in a row
+	LockedUntil      *time.Time
+	// SessionsRevokedAt refuses every access token issued before it.
+	SessionsRevokedAt *time.Time
+	LastLoginAt       *time.Time
+}
+
+// ClearLoginFailures forgets wrong passwords and lifts a lock.
+func (u *User) ClearLoginFailures() {
+	u.FailedLoginCount, u.LockedUntil = 0, nil
 }
 
 func (u *User) IsActive() bool {

@@ -27,6 +27,11 @@ type Session struct {
 	RefreshToken     string
 	RefreshExpiresIn time.Duration
 
+	Profile
+}
+
+// Profile is who is signed in, and to which account.
+type Profile struct {
 	UserID uuid.UUID
 	Name   string
 	Email  string
@@ -38,9 +43,12 @@ type Session struct {
 
 // RefreshToken is a row of refresh_tokens. The token itself is never stored.
 type RefreshToken struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
+	ID     uuid.UUID
+	UserID uuid.UUID
+	// FamilyID is the session: all tokens that replaced one another since one sign-in.
 	FamilyID  uuid.UUID
 	TokenHash string
 	ExpiresAt time.Time
+	UsedAt    *time.Time
+	RevokedAt *time.Time
 }

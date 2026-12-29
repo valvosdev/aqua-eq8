@@ -1,4 +1,5 @@
 import type { Api } from "./client";
+import { toSession, type Session } from "./session";
 
 export interface SignUpInput {
   name: string;
@@ -15,35 +16,13 @@ export interface Registration {
   codeSent: boolean;
 }
 
-export interface Session {
-  accessToken: string;
-  /** Mobile only. The web app's is in a cookie that scripts can't read. */
-  refreshToken?: string;
-  expiresInSeconds: number;
-  user: { id: string; name: string; email: string };
-  account: { id: string; name: string; role: string };
-}
-
 export async function register(api: Api, input: SignUpInput): Promise<Registration> {
   const r = await api.post<{ verification_token: string; email: string; code_sent: boolean }>("/api/v1/auth/register", input);
   return { verificationToken: r.verification_token, email: r.email, codeSent: r.code_sent };
 }
 
 export async function verifyEmail(api: Api, verificationToken: string, code: string): Promise<Session> {
-  const r = await api.post<{
-    access_token: string;
-    refresh_token?: string;
-    expires_in_seconds: number;
-    user: Session["user"];
-    account: Session["account"];
-  }>("/api/v1/auth/verify", { verification_token: verificationToken, code });
-  return {
-    accessToken: r.access_token,
-    refreshToken: r.refresh_token,
-    expiresInSeconds: r.expires_in_seconds,
-    user: r.user,
-    account: r.account,
-  };
+  return toSession(await api.post("/api/v1/auth/verify", { verification_token: verificationToken, code }));
 }
 
 /** Sends a new code; the old one stops working. */

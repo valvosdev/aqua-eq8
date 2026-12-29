@@ -66,8 +66,9 @@ With `X-Client: web`, `refresh_token` is left out of the body and set as an `Htt
 | --- | --- | --- |
 | 401 | `invalid_credentials` | Wrong password or unknown email |
 | 401 | `invalid_session` | Refresh token expired, revoked or reused |
-| 403 | `email_unverified` | Right password, email not confirmed; includes `verification_token`, `code_sent`, `expires_in_seconds` |
+| 403 | `email_unverified` | Right password, email not confirmed; includes `verification_token`, `code_sent`, `expires_in_seconds`, and `retry_after_seconds` when this hour's codes are used up |
 | 403 | `user_disabled` | Blocked by an administrator |
+| 409 | `refresh_conflict` | This refresh token was replaced less than 10 seconds ago; try again |
 | 423 | `account_locked` | Locked; includes `retry_after_seconds` |
 | 429 | `rate_limited` | Too many requests from this address |
 
@@ -89,6 +90,9 @@ A lock is separate from `status`. `BLOCKED` stays an administrator's decision.
 
 - Count failures in a single `UPDATE … RETURNING`. Reading, adding and saving would let parallel guesses slip through.
 - Check the password for unknown emails too, against a fixed hash, so the answer takes the same time.
+- Access tokens name their session, and every signed-in request checks that it hasn't ended. Signing out therefore works at once
+  and not only when the token expires.
+- Signing out needs the server. Without a connection the user is told, and stays signed in.
 - Accept only the expected signing algorithm when reading a token.
 - For 10 seconds after a refresh, the previous token is answered with "try again" instead of ending the session, so two browser
   tabs don't sign the user out.
@@ -97,25 +101,30 @@ A lock is separate from `status`. `BLOCKED` stays an administrator's decision.
 
 API
 
-- [ ] Fix token expiry in `authentication.go`; default to 15 minutes
-- [ ] Migration for the lock columns
-- [ ] Lock logic with its settings: 5 failures, 15 minutes
-- [ ] Login, refresh with replacement and reuse detection, logout, `GET /me`
-- [ ] Refuse access tokens issued before `sessions_revoked_at`
-- [ ] Web cookie handling and allowed origins
-- [ ] Tests: lock timing, parallel failures on a real database, token reuse, unverified and blocked users
+- [x] Fix token expiry in `authentication.go`; default to 15 minutes
+- [x] Migration for the lock columns
+- [x] Lock logic with its settings: 5 failures, 15 minutes
+- [x] Login, refresh with replacement and reuse detection, logout, `GET /me`
+- [x] Refuse access tokens issued before `sessions_revoked_at`
+- [x] Web cookie handling and allowed origins
+- [x] Tests: lock timing, parallel failures on a real database, token reuse, unverified and blocked users
 
 Shared client
 
-- [ ] Session handling with a single refresh at a time, with tests
+- [x] Session handling with a single refresh at a time, with tests
 
 Mobile
 
-- [ ] Sign in screen, secure storage, protected navigation, sign out, tests
+- [x] Sign in screen, secure storage, protected navigation, sign out, tests
 
 Web
 
-- [ ] Sign in screen, protected routes, return to the requested page, sign out, tests
+- [x] Sign in screen, protected routes, return to the requested page, sign out, tests
+
+Waiting for other stories
+
+- [ ] "Forgot password?" on the sign-in screen, and in the locked message (US-03)
+- [ ] Move "Sign out" into the account menu, and clear loaded data when the session ends (US-04)
 
 ## Depends on
 

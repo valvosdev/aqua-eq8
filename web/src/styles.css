@@ -181,3 +181,28 @@ a {
   justify-self: start;
   min-height: var(--touch-target);
 }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.actions .button {
+  margin-top: 0;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shown only when the answer takes a while, so that a quick one doesn't flicker. */
+.late {
+  animation: appear 0s 400ms both;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}

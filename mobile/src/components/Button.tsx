@@ -23,8 +23,8 @@ export function Button({ label, busy = false, disabled = false, kind = "primary"
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        kind === "primary" && { backgroundColor: theme.primary },
-        kind === "secondary" && { borderWidth: 1, borderColor: theme.border },
+        kind === "primary" && !disabled && { backgroundColor: theme.primary },
+        (kind === "secondary" || (kind === "primary" && disabled)) && { borderWidth: 1, borderColor: theme.border },
         kind === "link" && styles.link,
         { opacity: pressed || busy ? 0.7 : 1 },
       ]}

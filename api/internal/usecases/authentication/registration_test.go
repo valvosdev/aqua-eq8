@@ -21,6 +21,7 @@ import (
 	"github.com/valvosdev/aqua-eq8/api/migrations"
 	gormpg "gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 const (
@@ -102,7 +103,9 @@ func newWorld(t *testing.T) *world {
 	if _, err := migrations.Up(t.Context(), dsn, migrations.Files()); err != nil {
 		t.Fatal(err)
 	}
-	db, err := gorm.Open(gormpg.Open(dsn), &gorm.Config{SkipDefaultTransaction: true, PrepareStmt: true})
+	db, err := gorm.Open(gormpg.Open(dsn), &gorm.Config{
+		SkipDefaultTransaction: true, PrepareStmt: true, Logger: logger.Discard,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,6 +117,7 @@ func newWorld(t *testing.T) *world {
 	cfg := &config.Config{}
 	cfg.JWT.Secret, cfg.JWT.TokenExpiry, cfg.JWT.RefreshTokenExpiry = "test", 15*time.Minute, 720*time.Hour
 	cfg.Auth.CodeTTL, cfg.Auth.MaxCodeAttempts, cfg.Auth.MaxCodeSends = 10*time.Minute, 5, 5
+	cfg.Auth.MaxLoginFailures, cfg.Auth.Lockout = 5, 15*time.Minute
 
 	w := &world{t: t, db: db, now: time.Now().Truncate(time.Second)}
 	w.AuthServiceImpl = authentication.NewAuthenticationService(cfg, postgres.NewAuthenticationStore(db), w, logging.New(&w.log, "debug"))
@@ -137,7 +141,7 @@ func TestSignUpAndConfirm(t *testing.T) {
 	}
 	w.wantCounts(1, 0, 0, 0)
 	_, err := w.Login(t.Context(), email, password)
-	want(t, err, authentication.ErrUserDisabled) // not before the email is confirmed
+	want(t, err, authentication.ErrEmailUnverified) // not before the email is confirmed
 
 	s, err := w.Verify(t.Context(), r.VerificationToken, w.code())
 	if err != nil {

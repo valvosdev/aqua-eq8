@@ -1,20 +1,17 @@
-import { errorText, useAuth, useSignUp, type SignUpField } from "@aqua-eq8/client";
+import { errorText, useSignUp, type SignUpField } from "@aqua-eq8/client";
 import { useRef, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useApi } from "../api";
 import { Field } from "../components/Field";
 
 export function SignUpScreen() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { session } = useAuth();
   const form = useSignUp(useApi());
   const nameInput = useRef<HTMLInputElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
-
-  if (session) return <Navigate to="/" replace />;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -53,6 +50,12 @@ export function SignUpScreen() {
           {form.busy ? t("signUp.busy") : t("signUp.submit")}
         </button>
       </form>
+      <p>
+        {t("signUp.haveAccount")}{" "}
+        <Link className="text-link" to="/sign-in" state={{ email: form.values.email }}>
+          {t("signUp.signIn")}
+        </Link>
+      </p>
     </main>
   );
 }

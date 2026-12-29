@@ -104,7 +104,8 @@ func (s *AuthServiceImpl) Verify(ctx context.Context, verificationToken, code st
 			return tx.SaveUser(ctx, u) // commit, so that the wrong try counts
 		}
 		now := s.now()
-		u.EmailVerifiedAt, u.Status = &now, user.UserStatusActive
+		u.EmailVerifiedAt, u.LastLoginAt, u.Status = &now, &now, user.UserStatusActive
+		u.ClearLoginFailures()
 		if err := tx.SaveUser(ctx, u); err != nil {
 			return err
 		}
@@ -115,7 +116,7 @@ func (s *AuthServiceImpl) Verify(ctx context.Context, verificationToken, code st
 		if err := tx.AddAccount(ctx, a, owner); err != nil {
 			return err
 		}
-		session, err = s.newSession(ctx, tx, u, a, owner.Role)
+		session, err = s.newSession(ctx, tx, u, a, owner.Role, uuid.New())
 		return err
 	})
 	if err != nil {

@@ -12,7 +12,7 @@ import { Text } from "../components/Text";
 export default function StartScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { session } = useAuth();
+  const { state } = useAuth();
   const health = useQuery({
     queryKey: ["health"],
     queryFn: () => api.health().then(() => true),
@@ -27,10 +27,12 @@ export default function StartScreen() {
           {t("app.name")}
         </Text>
         <Text size="xl" bold accessibilityRole="header">
-          {session ? t("start.welcome", { name: session.user.name }) : t("start.title")}
+          {t("start.title")}
         </Text>
-        <Text>{session ? t("start.signedInAs", { email: session.user.email }) : t("start.body")}</Text>
-        {!session && <Button label={t("start.createAccount")} onPress={() => router.push("/sign-up")} />}
+        {state.status === "signedOut" && state.because === "ended" && <Text>{t("signIn.sessionEnded")}</Text>}
+        <Text>{t("start.body")}</Text>
+        <Button label={t("start.signIn")} onPress={() => router.push("/sign-in")} />
+        <Button kind="secondary" label={t("start.createAccount")} onPress={() => router.push("/sign-up")} />
         {health.isError ? (
           <Message
             title={t("connection.failedTitle")}

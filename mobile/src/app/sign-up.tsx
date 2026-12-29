@@ -85,6 +85,12 @@ export default function SignUpScreen() {
         </Text>
       )}
       <Button label={form.busy ? t("signUp.busy") : t("signUp.submit")} busy={form.busy} onPress={() => void submit()} />
+      <Text>{t("signUp.haveAccount")}</Text>
+      <Button
+        kind="link"
+        label={t("signUp.signIn")}
+        onPress={() => router.dismissTo({ pathname: "/sign-in", params: { email: form.values.email } })}
+      />
     </FormScreen>
   );
 }

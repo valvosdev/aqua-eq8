@@ -1,16 +1,20 @@
-import { AuthProvider, createApi } from "@aqua-eq8/client";
+import { AuthProvider, createApi, createSessionManager } from "@aqua-eq8/client";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import { ApiContext } from "./api";
+import { SessionGate, SignedInOnly, SignedOutOnly } from "./components/Gates";
 import { Message } from "./components/Message";
 import { loadConfig, type AppConfig } from "./config";
 import { pendingStorage } from "./pendingStorage";
 import { ConfirmEmailScreen } from "./screens/ConfirmEmailScreen";
+import { DashboardScreen } from "./screens/DashboardScreen";
 import { NotFoundScreen } from "./screens/NotFoundScreen";
+import { SignInScreen } from "./screens/SignInScreen";
 import { SignUpScreen } from "./screens/SignUpScreen";
 import { StartScreen } from "./screens/StartScreen";
+import { sessionStore } from "./sessionStore";
 
 export function App() {
   const [queryClient] = useState(() => new QueryClient());
@@ -39,18 +43,28 @@ function Configured() {
 
 function Routes({ config }: { config: AppConfig }) {
   const api = useMemo(() => createApi({ baseUrl: config.apiUrl, client: "web" }), [config.apiUrl]);
+  const sessions = useMemo(() => createSessionManager(api, sessionStore), [api]);
   const [router] = useState(() =>
     createBrowserRouter([
-      { path: "/", element: <StartScreen /> },
-      { path: "/sign-up", element: <SignUpScreen /> },
-      { path: "/confirm-email", element: <ConfirmEmailScreen /> },
+      {
+        element: <SignedOutOnly />,
+        children: [
+          { path: "/", element: <StartScreen /> },
+          { path: "/sign-in", element: <SignInScreen /> },
+          { path: "/sign-up", element: <SignUpScreen /> },
+          { path: "/confirm-email", element: <ConfirmEmailScreen /> },
+        ],
+      },
+      { element: <SignedInOnly />, children: [{ path: "/dashboard", element: <DashboardScreen /> }] },
       { path: "*", element: <NotFoundScreen /> },
     ]),
   );
   return (
     <ApiContext value={api}>
-      <AuthProvider storage={pendingStorage}>
-        <RouterProvider router={router} />
+      <AuthProvider sessions={sessions} storage={pendingStorage}>
+        <SessionGate>
+          <RouterProvider router={router} />
+        </SessionGate>
       </AuthProvider>
     </ApiContext>
   );

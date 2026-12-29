@@ -21,8 +21,8 @@ var Module = fx.Module("infrastructure",
 	fx.Provide(
 		func(cfg *config.Config) *slog.Logger { return logging.New(os.Stdout, cfg.Log.Level) },
 
-		func(lc fx.Lifecycle, cfg *config.Config) (*gorm.DB, error) {
-			pgDb, err := db.NewPostgres(cfg)
+		func(lc fx.Lifecycle, cfg *config.Config, log *slog.Logger) (*gorm.DB, error) {
+			pgDb, err := db.NewPostgres(cfg, log)
 			if err != nil {
 				return nil, fmt.Errorf("failed to set up the database: %w", err)
 			}

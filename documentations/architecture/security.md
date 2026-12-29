@@ -4,7 +4,9 @@ Legend: 🟢 exists today · 🟣 new, to be built · 🟠 open question
 
 Water runs when the wrong person gets in, so the device side matters as much as sign-in.
 
-## Sign-in rules 🟣
+## Sign-in rules 🟢
+
+Password reset is still 🟣 (US-03).
 
 | Rule | Value | Setting |
 | --- | --- | --- |
@@ -21,12 +23,15 @@ Water runs when the wrong person gets in, so the device side matters as much as 
 
 - **Codes and refresh tokens are stored only as hashes.** Codes use HMAC with a server secret, because a plain hash of six digits
   can be reversed by trying them all.
-- **A reused refresh token ends that whole session.** It means a copy exists.
+- **A reused refresh token ends that whole session.** It means a copy exists. In the first 10 seconds it only gets "try again",
+  because two browser tabs share one token.
+- **Every signed-in request checks its session** in the database, so signing out or blocking a user works at once.
+- **SQL never reaches the logs,** because its values hold email addresses.
 - **A password reset ends every session.** Access tokens issued before `sessions_revoked_at` are refused.
 - **Access, verification and reset tokens are signed with different keys**, so one can't pass for another. All keys are derived from
   the one `AQUA_JWT_SECRET`. Refresh tokens are random values.
 - **The per-IP limit counts the caller's own address.** Behind a proxy, list it in `AQUA_TRUSTED_PROXIES`; otherwise everyone shares
-  one limit. `X-Forwarded-For` from anyone else is ignored. While Redis is down there is no limit.
+  one limit. Refresh and sign-out have their own count of the same size. `X-Forwarded-For` from anyone else is ignored. While Redis is down there is no limit.
 
 ### Does an account exist?
 

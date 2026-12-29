@@ -69,11 +69,12 @@ func (s *AuthServiceImpl) pendingUser(ctx context.Context, tx Store, token strin
 	return u, nil
 }
 
-// newSession signs a user in: a short access token, and a random refresh token of which only the hash is stored.
-func (s *AuthServiceImpl) newSession(ctx context.Context, tx Store, u *user.User, a *account.Account, role account.Role) (*Session, error) {
+// newSession gives a user new tokens for a session: a short access token, and a random refresh token of which only the hash
+// is stored.
+func (s *AuthServiceImpl) newSession(ctx context.Context, tx Store, u *user.User, a *account.Account, role account.Role, sessionID uuid.UUID) (*Session, error) {
 	now := s.now()
 	access, err := jwt.NewWithClaims(jwt.SigningMethodHS256, khttp.JwtClaims{
-		UserID: u.ID, AccountID: a.ID, Roles: []string{string(role)}, Name: u.Name,
+		UserID: u.ID, AccountID: a.ID, SessionID: sessionID, Roles: []string{string(role)}, Name: u.Name,
 		RegisteredClaims: jwt.RegisteredClaims{
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(now.Add(s.cfg.JWT.TokenExpiry)),
@@ -89,17 +90,24 @@ func (s *AuthServiceImpl) newSession(ctx context.Context, tx Store, u *user.User
 	}
 	refresh := base64.RawURLEncoding.EncodeToString(raw)
 	if err := tx.AddRefreshToken(ctx, &RefreshToken{
-		ID: uuid.New(), UserID: u.ID, FamilyID: uuid.New(), TokenHash: refreshHash(refresh),
+		ID: uuid.New(), UserID: u.ID, FamilyID: sessionID, TokenHash: refreshHash(refresh),
 		ExpiresAt: now.Add(s.cfg.JWT.RefreshTokenExpiry),
 	}); err != nil {
+		return nil, err
+	}
+	// Kept one lifetime longer than they work: a revoked token marks its whole family.
+	if err := tx.DeleteRefreshTokens(ctx, u.ID, now.Add(-s.cfg.JWT.RefreshTokenExpiry)); err != nil {
 		return nil, err
 	}
 	return &Session{
 		AccessToken: access, AccessExpiresIn: s.cfg.JWT.TokenExpiry,
 		RefreshToken: refresh, RefreshExpiresIn: s.cfg.JWT.RefreshTokenExpiry,
-		UserID: u.ID, Name: u.Name, Email: u.Email,
-		AccountID: a.ID, AccountName: a.Name, Role: role,
+		Profile: profile(u, a, role),
 	}, nil
+}
+
+func profile(u *user.User, a *account.Account, role account.Role) Profile {
+	return Profile{UserID: u.ID, Name: u.Name, Email: u.Email, AccountID: a.ID, AccountName: a.Name, Role: role}
 }
 
 func refreshHash(token string) string {

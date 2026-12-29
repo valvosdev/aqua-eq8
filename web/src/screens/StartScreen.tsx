@@ -1,4 +1,3 @@
-import { useAuth } from "@aqua-eq8/client";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -8,7 +7,6 @@ import { Message } from "../components/Message";
 export function StartScreen() {
   const { t } = useTranslation();
   const api = useApi();
-  const { session } = useAuth();
   const health = useQuery({
     queryKey: ["health"],
     queryFn: () => api.health().then(() => true),
@@ -19,13 +17,16 @@ export function StartScreen() {
   return (
     <main className="page">
       <p className="brand">{t("app.name")}</p>
-      <h1>{session ? t("start.welcome", { name: session.user.name }) : t("start.title")}</h1>
-      <p>{session ? t("start.signedInAs", { email: session.user.email }) : t("start.body")}</p>
-      {!session && (
-        <Link className="button" to="/sign-up">
+      <h1>{t("start.title")}</h1>
+      <p>{t("start.body")}</p>
+      <div className="actions">
+        <Link className="button" to="/sign-in">
+          {t("start.signIn")}
+        </Link>
+        <Link className="button secondary" to="/sign-up">
           {t("start.createAccount")}
         </Link>
-      )}
+      </div>
       {health.isError ? (
         <Message
           title={t("connection.failedTitle")}
