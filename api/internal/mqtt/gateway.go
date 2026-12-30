@@ -2,6 +2,7 @@ package mqtt
 
 import (
 	"context"
+	"encoding/json"
 	"hash/fnv"
 	"log/slog"
 	"sync"
@@ -51,8 +52,11 @@ func (g *Gateway) Start(handle func(context.Context, watering.Event) error) erro
 		g.events[i] = make(chan watering.Event, eventsWaiting)
 		g.wg.Go(func() { g.work(ctx, g.events[i], handle) })
 	}
-	client, err := Connect(ctx, g.options, g.logger, []string{"$share/" + g.group + "/" + stateTopics}, func(topic string, payload []byte) {
+	client, err := Connect(ctx, g.options, g.logger, []string{"$share/" + g.group + "/" + stateTopics, "$share/" + g.group + "/" + scheduleTopics}, func(topic string, payload []byte) {
 		e, ok := parseState(topic, payload)
+		if !ok {
+			e, ok = parseSchedule(topic, payload)
+		}
 		if !ok {
 			g.logger.Warn("unknown message from a device", "topic", topic, "bytes", len(payload))
 			return
@@ -104,6 +108,14 @@ func (g *Gateway) SwitchZone(ctx context.Context, to device.Address, zone int, o
 		payload = payloadOn
 	}
 	return g.publish(ctx, zoneSetTopic(to, zone), payload)
+}
+
+func (g *Gateway) SendSchedule(ctx context.Context, to device.Address, slot int, p device.Plan) error {
+	payload, err := json.Marshal(toPayload(p))
+	if err != nil {
+		return err
+	}
+	return g.publish(ctx, scheduleSetTopic(to, slot-1), string(payload))
 }
 
 // StopSchedules ends whichever schedule runs. The device ignores the message for the others.

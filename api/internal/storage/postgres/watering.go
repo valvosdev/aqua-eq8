@@ -32,9 +32,11 @@ func (s *WateringStore) AddDevice(ctx context.Context, d *device.Device) error {
 
 func byNumber(db *gorm.DB) *gorm.DB { return db.Order("number") }
 
+func bySlot(db *gorm.DB) *gorm.DB { return db.Order("slot") }
+
 func (s *WateringStore) Devices(ctx context.Context, accountID uuid.UUID) ([]device.Device, error) {
 	var out []device.Device
-	err := s.db.WithContext(ctx).Preload("Zones", byNumber).Where("account_id = ?", accountID).Order("created_at, id").Find(&out).Error
+	err := s.db.WithContext(ctx).Preload("Zones", byNumber).Preload("Schedules", bySlot).Where("account_id = ?", accountID).Order("created_at, id").Find(&out).Error
 	if err != nil {
 		return nil, wrap("list devices", err)
 	}
@@ -92,7 +94,7 @@ func (s *WateringStore) lock(ctx context.Context, where string, args ...any) (*d
 
 func findDevice(db *gorm.DB) (*device.Device, error) {
 	var d device.Device
-	if err := db.Preload("Zones", byNumber).Take(&d).Error; err != nil {
+	if err := db.Preload("Zones", byNumber).Preload("Schedules", bySlot).Take(&d).Error; err != nil {
 		return nil, wrap("find device", err)
 	}
 	return &d, nil
@@ -104,6 +106,14 @@ func (s *WateringStore) SaveSeen(ctx context.Context, deviceID uuid.UUID, at tim
 
 func (s *WateringStore) SaveZone(ctx context.Context, z *device.Zone) error {
 	return wrap("save zone", s.db.WithContext(ctx).Save(z).Error)
+}
+
+func (s *WateringStore) SaveSchedule(ctx context.Context, x *device.Schedule) error {
+	return wrap("save schedule", s.db.WithContext(ctx).Save(x).Error)
+}
+
+func (s *WateringStore) SaveTimeZone(ctx context.Context, deviceID uuid.UUID, zone string) error {
+	return wrap("save time zone", s.db.WithContext(ctx).Model(&device.Device{}).Where("id = ?", deviceID).Update("time_zone", zone).Error)
 }
 
 func (s *WateringStore) AddRun(ctx context.Context, r *device.ZoneRun) error {
@@ -156,6 +166,8 @@ func (s *WateringStore) DevicesWithWork(ctx context.Context, now time.Time) ([]u
 	err := s.db.WithContext(ctx).Raw(`
 		SELECT device_id FROM commands WHERE status IN ('pending', 'sent') AND expires_at <= @now
 		UNION
-		SELECT device_id FROM zones WHERE close_at <= @now`, map[string]any{"now": now}).Scan(&out).Error
+		SELECT device_id FROM zones WHERE close_at <= @now
+		UNION
+		SELECT device_id FROM schedules WHERE send_at <= @now`, map[string]any{"now": now}).Scan(&out).Error
 	return out, wrap("list devices with work", err)
 }

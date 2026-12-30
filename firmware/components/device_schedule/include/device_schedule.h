@@ -12,6 +12,8 @@ extern "C" {
 
 #define MAX_SCHEDULES   4
 #define SCHEDULE_NAME_LEN 32
+#define SCHEDULE_EVERY_DAY 0x7F
+#define SCHEDULE_MAX_PAUSE_SEC 3600
 
 typedef struct {
     uint8_t zone_num;            // 1 to 8
@@ -26,6 +28,7 @@ typedef struct {
     uint8_t start_minute;        // 0-59
     uint32_t interval_between_sec; // Default: 20 seconds
     uint8_t total_steps;         // Number of valid steps populated
+    uint8_t days;                // Bit 0 is Sunday. 0 is every day: older firmware left this byte empty
     schedule_step_t steps[8];    // Sequence array for zones
 } schedule_profile_t;
 
@@ -58,8 +61,15 @@ esp_err_t device_schedule_stop_by_index(uint8_t index);
 
 /**
  * @brief Safely parses a JSON packet string modifying a specific schedule array slot.
+ * @return ESP_ERR_INVALID_ARG if a value is out of range; then nothing is changed
  */
 esp_err_t device_schedule_update_from_json(uint8_t index, const char *json_str, size_t length);
+
+/**
+ * @brief The stored schedule as JSON, with the same fields plus the time zone and `why` it is reported.
+ * @return NULL without memory. Free it with free().
+ */
+char *device_schedule_to_json(uint8_t index, const char *why);
 
 #ifdef __cplusplus
 }

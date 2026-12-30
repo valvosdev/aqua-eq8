@@ -47,7 +47,7 @@ are shared, so the two apps can't disagree about them.
 | Dashboard | Yes | Yes | US-04, US-07 |
 | Account, sign out | Yes | Yes | US-02, US-04 |
 | Add a device over BLE | Yes | No | Later |
-| Schedules | Yes | Yes | Later |
+| Schedules | Yes | Yes | US-10 |
 | Management functions | No | Yes | Later, to be specified |
 
 ## Session

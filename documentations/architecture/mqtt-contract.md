@@ -6,7 +6,8 @@ Legend: 🟢 exists today · 🟣 new, to be built
 `firmware/main/firmware.c` on 29 Dec 2026. If code and this page differ, the code is right: fix this page.
 
 **A device flashed before the fixes of FW-02 and FW-03 behaves differently:** an empty payload opens the zone, there is no schedule
-stop and no maximum run time. See the [findings](../findings/firmware-2026-12.md).
+stop and no maximum run time. Before [US-09](../user-stories/US-09-schedule-sync.md) there were no weekdays, no checks of schedule
+values and no schedule reports. See the [findings](../findings/firmware-2026-12.md).
 
 Every topic starts with `tenant/{tenant_id}/device/{device_id}/`. Both ids are strings of up to 63 characters stored on the device.
 
@@ -42,17 +43,21 @@ Schedule payload. Every field is optional, and a missing field keeps its value:
   "has_time": true,
   "hour": 6,
   "minute": 30,
+  "days": 34,
   "interval": 20,
   "steps": [{ "zone": 1, "time": 420 }, { "zone": 2, "time": 600 }]
 }
 ```
 
-`interval` and `time` are in seconds. There are at most 8 steps, and names are cut to 31 characters. The firmware doesn't
-check zone numbers, and it only cuts a step to the maximum run time, so the API must check both.
+`days` has one bit per weekday, the lowest for Sunday: 34 is Monday and Friday, 127 is every day. `interval` and `time` are in seconds.
+
+A message with a value out of range changes nothing: `days` 1–127, `hour` 0–23, `minute` 0–59, `interval` 0–3600, at most 8 steps,
+`zone` 1–8, `time` 1–7200. Names are cut to 31 bytes. Flash is written only when something changed. The whole message must fit in 1024
+bytes; a longer one is ignored.
 
 ## Today: from the device 🟢
 
-One topic, `state`, QoS 1, not retained:
+Everything is sent with QoS 1 and not retained. `state` carries events:
 
 ```json
 { "event": "zone_on", "channel": 3 }
@@ -63,6 +68,13 @@ One topic, `state`, QoS 1, not retained:
 | `zone_on` | The valve opened: after the master delay, if there is a master |
 | `zone_off` | A close was requested, even if the zone was already closed |
 | `master_update` | The master changed; `channel` is the new one, or `0` |
+
+`state/schedule/{0-3}` carries what a slot holds. It has all fields of the schedule payload, plus:
+
+| Field | Meaning |
+| --- | --- |
+| `why` | `connect`: sent for all four slots on every connection. `set`: the answer to `schedule/{n}/set`, also when that was refused |
+| `tz` | The time zone the device uses, as a POSIX string. Empty means UTC |
 
 ## Behaviour the API must handle 🟢
 
@@ -75,8 +87,11 @@ One topic, `state`, QoS 1, not retained:
 - **A zone closes by itself after 2 hours**, with a normal `zone_off`. Another "on" starts the 2 hours again.
 - **Events can be missing.** More than 32 waiting at once are dropped.
 - **The master delay doesn't persist.** Every master change, including the one applied at boot, saves 5 s again.
-- **Time zones** are POSIX strings such as `GMT0BST,M3.5.0/1,M10.5.0`, read at boot. The API stores IANA names such as
-  `Europe/London` and must convert.
+- **A schedule can be skipped or run twice.** One that is due while another runs is skipped, and of two at the same minute only the
+  lowest slot runs. It runs twice if its start is in the hour that repeats when summer time ends.
+- **The status button starts slot 0.**
+- **Time zones** are POSIX strings such as `GMT0BST,M3.5.0/1,M10.5.0`, read at boot. The API computes the next
+  run from the string the device reports. Setting it from the app will mean converting from names such as `Europe/London`.
 
 ## v1 additions
 

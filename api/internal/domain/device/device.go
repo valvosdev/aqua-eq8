@@ -33,6 +33,12 @@ type Device struct {
 	MasterDelaySeconds int
 	LastSeenAt         *time.Time
 	Zones              []Zone
+	Schedules          []Schedule
+	// TimeZone is a POSIX string. Nil until the device reports its schedules.
+	TimeZone *string
+	// NextRun is the next start of a schedule. Nil without NextRunKnown says nothing. Only the reads for users fill both.
+	NextRun      *Run `gorm:"-"`
+	NextRunKnown bool `gorm:"-"`
 	// Activity holds the last runs, newest first. Only the reads for users fill it.
 	Activity []ZoneRun `gorm:"-"`
 }
@@ -44,6 +50,16 @@ func (d *Device) Zone(number int) *Zone {
 	for i := range d.Zones {
 		if d.Zones[i].Number == number {
 			return &d.Zones[i]
+		}
+	}
+	return nil
+}
+
+// Schedule returns the schedule in this slot, or nil.
+func (d *Device) Schedule(slot int) *Schedule {
+	for i := range d.Schedules {
+		if d.Schedules[i].Slot == slot {
+			return &d.Schedules[i]
 		}
 	}
 	return nil
@@ -98,6 +114,11 @@ func New(accountID uuid.UUID, address Address, name string, master, masterDelayS
 		d.Zones = append(d.Zones, Zone{
 			BaseEntity: domain.BaseEntity{ID: uuid.New()}, DeviceID: d.ID, Number: n, Name: fmt.Sprintf("Zone %d", n),
 			State: Off, IsMaster: n == master, MaxSeconds: 3600,
+		})
+	}
+	for slot := 1; slot <= ScheduleCount; slot++ {
+		d.Schedules = append(d.Schedules, Schedule{
+			BaseEntity: domain.BaseEntity{ID: uuid.New()}, DeviceID: d.ID, Slot: slot, Plan: Plan{Days: EveryDay, Steps: []Step{}},
 		})
 	}
 	return d, nil

@@ -13,9 +13,11 @@ import (
 // Event is what a device reports.
 type Event struct {
 	From device.Address
-	// Zone is 1 to 8. For MasterChanged it is the new master, or 0 for none.
+	// Zone is 1 to 8. For MasterChanged it is the new master, or 0 for none, and for ScheduleReported the slot.
 	Zone int
 	Kind EventKind
+	// Schedule comes with ScheduleReported.
+	Schedule *ScheduleReport
 }
 
 type EventKind int
@@ -24,6 +26,7 @@ const (
 	ZoneOn EventKind = iota + 1
 	ZoneOff
 	MasterChanged
+	ScheduleReported
 )
 
 // HandleEvent records what a device reported and settles the commands it answers. The events of one device must come one
@@ -40,6 +43,9 @@ func (s *ServiceImpl) HandleEvent(ctx context.Context, e Event) error {
 		}
 		if e.Kind == MasterChanged {
 			return changeMaster(ctx, tx, d, e.Zone)
+		}
+		if e.Kind == ScheduleReported {
+			return scheduleReported(ctx, tx, d, e.Zone, e.Schedule, now)
 		}
 		z := d.Zone(e.Zone)
 		if z == nil {
@@ -182,6 +188,7 @@ func (s *ServiceImpl) Tidy(ctx context.Context) error {
 func (s *ServiceImpl) tidyDevice(ctx context.Context, id uuid.UUID) error {
 	var d *device.Device
 	var closing []int
+	var schedules []device.Schedule
 	err := s.inTx(ctx, func(tx Store) (err error) {
 		if d, err = tx.LockDevice(ctx, id); err != nil {
 			return err
@@ -222,7 +229,8 @@ func (s *ServiceImpl) tidyDevice(ctx context.Context, id uuid.UUID) error {
 				closing = append(closing, z.Number)
 			}
 		}
-		return nil
+		schedules, err = dueSchedules(ctx, tx, d, now)
+		return err
 	})
 	if err != nil {
 		return err
@@ -234,6 +242,12 @@ func (s *ServiceImpl) tidyDevice(ctx context.Context, id uuid.UUID) error {
 			return err // tried again after repeatClose
 		}
 		s.logger.InfoContext(ctx, "closing a zone", "device", id, "zone", zone)
+	}
+	for _, x := range schedules { // after closing, which matters more
+		if err := s.gateway.SendSchedule(ctx, d.Address(), x.Slot, x.Plan); err != nil {
+			return err
+		}
+		s.logger.InfoContext(ctx, "schedule sent", "device", id, "slot", x.Slot, "attempt", x.Attempts)
 	}
 	return nil
 }

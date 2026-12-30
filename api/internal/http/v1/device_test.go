@@ -68,6 +68,13 @@ func (g *garden) StopAll(_ context.Context, _ watering.Caller, _ uuid.UUID, key 
 	return g.answer("stop", 0, 0, key)
 }
 
+func (g *garden) SetSchedule(_ context.Context, _ watering.Caller, _ uuid.UUID, slot int, p device.Plan) (*device.Schedule, error) {
+	if slot > device.ScheduleCount {
+		return nil, watering.ErrScheduleNotFound
+	}
+	return &device.Schedule{Slot: slot, Plan: p}, nil
+}
+
 func TestDeviceEndpoints(t *testing.T) {
 	d, err := device.New(profile.AccountID, device.Address{Tenant: "secret-tenant", Device: "1"}, "Garden", 1, 5)
 	if err != nil {
@@ -94,6 +101,7 @@ func TestDeviceEndpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	const schedule = `{"name":"Lawn","is_active":true,"start_time":"06:30","days":[1,7],"pause_seconds":20,"steps":[{"zone_number":3,"seconds":600}]}`
 	path := "/devices/" + d.ID.String()
 	for _, tc := range []struct {
 		method, path, body string
@@ -112,6 +120,11 @@ func TestDeviceEndpoints(t *testing.T) {
 		{"POST", path + "/zones/3/commands", `{"action":"ON","seconds":600}`, 400, "invalid_action", ""},
 		{"POST", path + "/zones/x/commands", `{"action":"off"}`, 404, "zone_not_found", ""},
 		{"POST", path + "/stop", ``, 202, "", "stop"},
+		{"PUT", path + "/schedules/2", schedule, 200, "", ""},
+		{"PUT", path + "/schedules/x", schedule, 404, "schedule_not_found", ""},
+		{"PUT", path + "/schedules/5", schedule, 404, "schedule_not_found", ""},
+		{"PUT", path + "/schedules/2", `{"start_time":"25:00","days":[1]}`, 400, "invalid_schedule", ""},
+		{"PUT", path + "/schedules/2", `{"start_time":"06:30","days":[0]}`, 400, "invalid_schedule", ""},
 	} {
 		if res, _ := call(e, tc.method, tc.path, tc.body, nil); res.StatusCode != 401 {
 			t.Errorf("%s %s without a token: %d", tc.method, tc.path, res.StatusCode)
@@ -135,6 +148,13 @@ func TestDeviceEndpoints(t *testing.T) {
 				`{"ended_at":"2027-04-02T04:31:10Z",` + empty + `,"source":"controller","started_at":"2027-04-02T04:31:10Z","user":null,"zone_number":4}]`
 			if string(got) != want {
 				t.Errorf("activity %s, want %s", got, want)
+			}
+		}
+		if tc.body == schedule && tc.status == 200 {
+			got, _ := json.Marshal(body)
+			want := `{"days":[1,7],"is_active":true,"name":"Lawn","pause_seconds":20,"slot":2,"start_time":"06:30","status":"waiting","steps":[{"seconds":600,"zone_number":3}]}`
+			if string(got) != want {
+				t.Errorf("schedule %s, want %s", got, want)
 			}
 		}
 		if _, leaked := body["mqtt_tenant_id"]; leaked {

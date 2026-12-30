@@ -7,6 +7,9 @@ var (
 	ErrZoneNotFound    = apperr.New(apperr.NotFound, "zone_not_found", "This zone doesn't exist.")
 	ErrCommandNotFound = apperr.New(apperr.NotFound, "command_not_found", "This command doesn't exist.")
 
+	ErrScheduleNotFound = apperr.New(apperr.NotFound, "schedule_not_found", "A controller has schedules 1 to 4.")
+	ErrInvalidSchedule  = apperr.New(apperr.Validation, "invalid_schedule", "Something in this schedule isn't possible.")
+
 	ErrInvalidDuration = apperr.New(apperr.Validation, "invalid_duration", "Choose how long to water, up to the zone's limit.")
 	ErrInvalidKey      = apperr.New(apperr.Validation, "invalid_idempotency_key", "The Idempotency-Key is longer than 100 characters.")
 

@@ -32,9 +32,8 @@ flowchart TD
 | `authentication` 🟢 | Register, verify, login, refresh, logout, reset | US-01 to US-03 |
 | `account` 🟢 basic | Accounts, members, roles | US-01 |
 | `mailer` 🟢 | Sends codes and the "password changed" notice. One interface with Brevo, SMTP and console versions ([email](deployment.md#email)) | US-01 |
-| `watering` 🟢 | Reads devices and zones; validates, stores, sends and settles commands; closes zones on time | US-05 |
+| `watering` 🟢 | Reads devices and zones; validates, stores, sends and settles commands; closes zones on time; stores and syncs schedules | US-05, US-09 |
 | `device` 🟣 | Settings, claiming. Until then `cmd/device` adds a device | Later |
-| `schedule` 🟣 | Stores and syncs schedules | Later |
 | `realtime` 🟢 | Changes through Redis to the open streams | US-06 |
 
 ## REST API
@@ -57,7 +56,7 @@ Base path `/api/v1`. JSON in `snake_case`, times in UTC (RFC 3339), ids are UUID
 | `POST /devices/{id}/zones/{n}/commands` | Owner, operator | US-05 |
 | `POST /devices/{id}/stop` | Owner, operator | US-05 |
 | `GET /commands/{id}` | Member | US-05 |
-| `GET`, `PUT /devices/{id}/schedules/{slot}` | Member reads; owner, operator writes | Later |
+| `PUT /devices/{id}/schedules/{slot}` | Owner, operator | US-09 |
 | `GET /stream` | Signed in | US-06 |
 
 ### Errors
@@ -79,7 +78,6 @@ erDiagram
     accounts ||--o{ devices : owns
     devices ||--o{ zones : has
     devices ||--o{ schedules : has
-    schedules ||--o{ schedule_steps : has
     devices ||--o{ commands : receives
     devices ||--o{ zone_runs : reports
 ```
@@ -90,10 +88,9 @@ erDiagram
 | `accounts` | `name`, `timezone` |
 | `account_members` | `account_id`, `user_id`, `role` (`OWNER`, `OPERATOR`, `VIEWER`); unique per pair |
 | `refresh_tokens` | `user_id`, `family_id`, `token_hash`, `expires_at`, `used_at`, `revoked_at` |
-| `devices` | `account_id`, `mqtt_tenant_id`, `mqtt_device_id`, `name`, `master_delay_seconds`, `last_seen_at`; 🟣 `firmware`, `online`, `config_version` |
+| `devices` | `account_id`, `mqtt_tenant_id`, `mqtt_device_id`, `name`, `master_delay_seconds`, `last_seen_at`, `time_zone` (POSIX, as reported); 🟣 `firmware`, `online`, `config_version` |
 | `zones` | `device_id`, `number` (1–8), `name`, `state`, `reported_at`, `is_master`, `max_seconds`, `ends_at`, `close_at` |
-| `schedules` | `device_id`, `slot` (0–3), `name`, `is_active`, `start_time`, `interval_seconds`, `synced_at` |
-| `schedule_steps` | `schedule_id`, `position`, `zone_number`, `seconds` |
+| `schedules` | `device_id`, `slot` (1–4), `name`, `is_active`, `start_minute`, `days` (bits, lowest is Sunday), `pause_seconds`, `steps` (JSON), `saved_at`, `send_at`, `attempts`; always four per device |
 | `commands` | `device_id`, `user_id`, `kind`, `zone_number`, `seconds`, `status`, `reason`, `idempotency_key`, `expires_at`, `settled_at` |
 | `zone_runs` | `device_id`, `zone_number`, `source` (`app`, `controller`), `user_id`, `started_at`, `ended_at`; at most one open per zone |
 
@@ -129,6 +126,21 @@ stateDiagram-v2
 - **Incoming messages** use a shared subscription, so each is handled by one replica. That needs MQTT 5 on the API's connection;
   devices stay on 3.1.1. The events of one device are handled in order.
 - **Repeats are safe:** a client may send an `Idempotency-Key` header, and the same key returns the same command.
+
+## Schedules
+
+The database holds what the user wants, the controller runs what it has. The same loop that closes zones sends a schedule when its
+`send_at` has passed:
+
+- Saving sets `send_at` to now and clears `saved_at`.
+- A report from the device with exactly this content sets `saved_at`. The days count only with a start time.
+- Without that, it is sent every 30 seconds, 5 times. Then every 15 minutes if the device has ever reported, otherwise never: older
+  firmware can't confirm, and writes its flash each time.
+- A device reports all four slots when it connects. What differs is sent at once, so the user's version always wins.
+- Nothing is sent just because the rows exist. The first report makes the API send every slot that isn't confirmed yet, which clears old
+  schedules.
+
+The next run is computed here, from the time zone the device reports, and only once all four slots are confirmed.
 
 🟣 Before a second replica sends commands: a short Redis lock per device around save and publish, so two replicas can't swap two
 commands, and `seq` from firmware contract v1, so an older report can't overwrite a newer one.

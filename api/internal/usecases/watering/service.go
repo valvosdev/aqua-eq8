@@ -47,6 +47,7 @@ type Service interface {
 	Stop(ctx context.Context, who Caller, deviceID uuid.UUID, zone int, key string) (*device.Command, error)
 	// StopAll ends the running schedule and closes every zone.
 	StopAll(ctx context.Context, who Caller, deviceID uuid.UUID, key string) (*device.Command, error)
+	SetSchedule(ctx context.Context, who Caller, deviceID uuid.UUID, slot int, p device.Plan) (*device.Schedule, error)
 }
 
 type ServiceImpl struct {
@@ -65,12 +66,20 @@ func NewService(store Store, gateway Gateway, notifier Notifier, logger *slog.Lo
 }
 
 func (s *ServiceImpl) Devices(ctx context.Context, who Caller) ([]device.Device, error) {
-	return s.store.Devices(ctx, who.AccountID)
+	devices, err := s.store.Devices(ctx, who.AccountID)
+	for i := range devices {
+		devices[i].NextRun, devices[i].NextRunKnown = devices[i].Next(s.now())
+	}
+	return devices, err
 }
 
 func (s *ServiceImpl) Device(ctx context.Context, who Caller, id uuid.UUID) (*device.Device, error) {
 	d, err := s.store.Device(ctx, who.AccountID, id)
-	return d, orNotFound(err, ErrDeviceNotFound)
+	if err != nil {
+		return nil, orNotFound(err, ErrDeviceNotFound)
+	}
+	d.NextRun, d.NextRunKnown = d.Next(s.now())
+	return d, nil
 }
 
 func (s *ServiceImpl) Command(ctx context.Context, who Caller, id uuid.UUID) (*device.Command, error) {

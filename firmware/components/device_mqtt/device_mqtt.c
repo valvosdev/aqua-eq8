@@ -40,8 +40,28 @@ typedef struct
 {
     char event[16];
     uint8_t channel;
+    const char *schedule; // set: report the schedule in slot `channel`, and this is why
 } state_event_t;
 static QueueHandle_t s_state_events = NULL;
+
+// Whoever keeps the schedules learns from this whether the device has them.
+static void publish_schedule(uint8_t slot, const char *why)
+{
+    char *topic = NULL;
+    char *json = device_schedule_to_json(slot, why);
+    if (!json || asprintf(&topic, "%s/schedule/%d", s_topic_state, slot) < 0 ||
+        esp_mqtt_client_publish(s_mqtt_client, topic, json, 0, 1, 0) < 0)
+        ESP_LOGE(TAG, "Schedule %d not reported.", slot);
+    free(topic);
+    free(json);
+}
+
+static void report_schedule(uint8_t slot, const char *why)
+{
+    state_event_t event = {.channel = slot, .schedule = why};
+    if (!s_state_events || xQueueSend(s_state_events, &event, 0) != pdTRUE)
+        ESP_LOGE(TAG, "Schedule %d not reported.", slot);
+}
 
 static void state_publisher_task(void *arg)
 {
@@ -50,6 +70,11 @@ static void state_publisher_task(void *arg)
     while (1)
     {
         xQueueReceive(s_state_events, &next, portMAX_DELAY);
+        if (next.schedule)
+        {
+            publish_schedule(next.channel, next.schedule);
+            continue;
+        }
         snprintf(payload, sizeof(payload), "{\"event\":\"%s\",\"channel\":%d}", next.event, next.channel);
         if (esp_mqtt_client_publish(s_mqtt_client, s_topic_state, payload, 0, 1, 0) < 0)
             ESP_LOGE(TAG, "Event not sent: %s", payload);
@@ -160,6 +185,7 @@ static void dispatch_incoming_message(const char *topic, int topic_len, const ch
             {
                 ESP_LOGI(TAG, "Schedule Update -> Profile slot index: %d", sched_index);
                 device_schedule_update_from_json(sched_index, payload, payload_len);
+                report_schedule(sched_index, "set"); // also when it was refused: then the old one is reported
             }
             else if (strcmp(action, "start") == 0)
             {
@@ -211,11 +237,19 @@ static void on_mqtt_event(void *handler_args, esp_event_base_t base, int32_t eve
                 esp_mqtt_client_subscribe(client, sched_wildcard, 1);
 
                 ESP_LOGI(TAG, "Dynamic subscription bindings activated successfully.");
+                for (int i = 0; i < MAX_SCHEDULES; i++)
+                    report_schedule(i, "connect");
             }
         }
         break;
 
     case MQTT_EVENT_DATA:
+        if (event->data_len != event->total_data_len)
+        {
+            // A long message comes in pieces, and only the first has a topic.
+            ESP_LOGE(TAG, "Ignored: a message of %d bytes is too long.", event->total_data_len);
+            break;
+        }
         dispatch_incoming_message(event->topic, event->topic_len, event->data, event->data_len);
         break;
 
@@ -300,6 +334,12 @@ esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controll
 
     esp_mqtt_client_register_event(s_mqtt_client, ESP_EVENT_ANY_ID, on_mqtt_event, NULL);
     
+    // Before the start, because the schedules are reported on connecting. It is kept if the start fails.
+    if (!s_state_events)
+        s_state_events = xQueueCreate(32, sizeof(state_event_t));
+    else
+        xQueueReset(s_state_events);
+
     ESP_LOGI(TAG, "Booting MQTT engine using Client ID: %s", dynamic_client_id);
     esp_err_t err = esp_mqtt_client_start(s_mqtt_client);
     if (err != ESP_OK)
@@ -309,22 +349,15 @@ esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controll
     }
 
     // Last, so that the task never sees a client that is being removed again.
-    QueueHandle_t events = xQueueCreate(32, sizeof(state_event_t));
-    if (events)
-    {
-        s_state_events = events;
-        if (xTaskCreate(state_publisher_task, "mqtt_events", 4096, NULL, 4, NULL) == pdPASS)
-            return ESP_OK;
-        s_state_events = NULL;
-        vQueueDelete(events);
-    }
+    if (s_state_events && xTaskCreate(state_publisher_task, "mqtt_events", 5120, NULL, 4, NULL) == pdPASS)
+        return ESP_OK;
     ESP_LOGE(TAG, "Not enough memory to report events. Commands still work.");
     return ESP_OK;
 }
 
 esp_err_t device_mqtt_publish_status(const char *event_type, uint8_t channel_num)
 {
-    if (!s_state_events)
+    if (!s_state_events || !s_mqtt_client)
         return ESP_ERR_INVALID_STATE;
 
     state_event_t event = {.channel = channel_num};

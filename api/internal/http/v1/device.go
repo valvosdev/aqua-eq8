@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"fmt"
 	nhttp "net/http"
 	"strconv"
 	"time"
@@ -27,6 +28,7 @@ func (h *DeviceHandler) RegisterRoutes(groups http.RouterGroups) {
 	g.GET("/devices/:id", h.Get)
 	g.POST("/devices/:id/zones/:number/commands", h.Switch)
 	g.POST("/devices/:id/stop", h.StopAll)
+	g.PUT("/devices/:id/schedules/:slot", h.SetSchedule)
 	g.GET("/commands/:id", h.Command)
 }
 
@@ -89,6 +91,48 @@ func (h *DeviceHandler) StopAll(c *echo.Context) error {
 	}
 	cmd, err := h.service.StopAll(c.Request().Context(), who, id, key(c))
 	return accepted(c, cmd, err)
+}
+
+func (h *DeviceHandler) SetSchedule(c *echo.Context) error {
+	who, id, err := callerAndID(c, watering.ErrDeviceNotFound)
+	if err != nil {
+		return err
+	}
+	slot, err := strconv.Atoi(c.Param("slot"))
+	if err != nil {
+		return watering.ErrScheduleNotFound
+	}
+	var req struct {
+		Name         string        `json:"name"`
+		IsActive     bool          `json:"is_active"`
+		StartTime    *string       `json:"start_time"`
+		Days         []int         `json:"days"`
+		PauseSeconds int           `json:"pause_seconds"`
+		Steps        []device.Step `json:"steps"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return err
+	}
+	p := device.Plan{Name: req.Name, IsActive: req.IsActive, PauseSeconds: req.PauseSeconds, Steps: append([]device.Step{}, req.Steps...)}
+	if req.StartTime != nil {
+		at, err := time.Parse("15:04", *req.StartTime)
+		if err != nil {
+			return watering.ErrInvalidSchedule.With(map[string]any{"field": "start_time"})
+		}
+		minute := at.Hour()*60 + at.Minute()
+		p.StartMinute = &minute
+	}
+	for _, day := range req.Days {
+		if day < 1 || day > 7 {
+			return watering.ErrInvalidSchedule.With(map[string]any{"field": "days"})
+		}
+		p.Days |= 1 << (day % 7) // Monday is 1 here, and Sunday 7
+	}
+	s, err := h.service.SetSchedule(c.Request().Context(), who, id, slot, p)
+	if err != nil {
+		return err
+	}
+	return c.JSON(nhttp.StatusOK, scheduleBody(s))
 }
 
 func (h *DeviceHandler) Command(c *echo.Context) error {
@@ -158,7 +202,41 @@ func deviceBody(d *device.Device) map[string]any {
 			"started_at": utc(&r.StartedAt), "ended_at": utc(r.EndedAt),
 		}
 	}
-	return map[string]any{"id": d.ID, "name": d.Name, "last_seen_at": utc(d.LastSeenAt), "zones": zones, "activity": activity}
+	schedules := make([]any, len(d.Schedules))
+	for i := range d.Schedules {
+		schedules[i] = scheduleBody(&d.Schedules[i])
+	}
+	body := map[string]any{
+		"id": d.ID, "name": d.Name, "last_seen_at": utc(d.LastSeenAt), "zones": zones, "activity": activity, "schedules": schedules,
+	}
+	if d.NextRunKnown { // left out otherwise: null means that nothing will run
+		body["next_run"] = nil
+		if r := d.NextRun; r != nil {
+			body["next_run"] = map[string]any{"slot": r.Slot, "name": r.Name, "starts_at": utc(&r.StartsAt)}
+		}
+	}
+	return body
+}
+
+func scheduleBody(s *device.Schedule) map[string]any {
+	var start any
+	if s.StartMinute != nil {
+		start = fmt.Sprintf("%02d:%02d", *s.StartMinute/60, *s.StartMinute%60)
+	}
+	days := []int{}
+	for day := 1; day <= 7; day++ {
+		if s.Days&(1<<(day%7)) != 0 {
+			days = append(days, day)
+		}
+	}
+	status := "waiting" // for the controller to confirm it
+	if s.SavedAt != nil {
+		status = "saved"
+	}
+	return map[string]any{
+		"slot": s.Slot, "name": s.Name, "is_active": s.IsActive, "start_time": start, "days": days, "pause_seconds": s.PauseSeconds,
+		"steps": s.Steps, "status": status,
+	}
 }
 
 func commandBody(c *device.Command) map[string]any {

@@ -97,9 +97,11 @@ device that is off ends as `no_answer`.
 ## Schedules
 
 Schedules **run on the device**, so watering doesn't depend on the internet. The API stores what the user wants, sends it to the
-device and marks it synced when the device confirms. On reconnect, the API compares and resends what differs.
+device and marks it saved when the device confirms. On every connection the device reports what it has, and the API resends what
+differs. Details: [Backend](backend.md#schedules).
 
-The firmware has 4 slots. Each has up to 8 steps, a pause between steps, and one daily start time. It has no weekdays.
+The firmware has 4 slots. Each has up to 8 steps, a pause between steps, and one start time on
+chosen weekdays, by the clock and time zone of the device.
 
 ## Environments
 
@@ -120,7 +122,7 @@ to test.
 | D5 | Commands over REST, live updates over SSE; no WebSocket in v1 | Updates flow one way; plain HTTP passes proxies | Proposed |
 | D6 | Keep Mosquitto and the `tenant/…/device/…` topics the firmware uses | They work on real devices. The README's `aquaeq8/…` topics were never built | Proposed |
 | D7 | Redis for fan-out between API replicas; no NATS | One fewer system. Lost messages are repaired by a snapshot on reconnect | Proposed |
-| D8 | Schedules run on the device | Local first | Proposed |
+| D8 | Schedules run on the device | Local first | Proposed; built in US-09 |
 | D9 | Email confirmation and reset use 6-digit codes | Works the same on phone and web, with no deep links | Proposed |
 | D10 | Open source and open hardware, plus paid hosting by valvos.dev. One codebase; hosting differs only in settings | People without the knowledge to run a server can still use it | Decided 29 Dec 2026 |
 | D11 | Brevo sends the hosted service's email | Known to work, quick to start | Decided 29 Dec 2026 |
@@ -128,6 +130,8 @@ to test.
 | D13 | Production is on `valvos.dev`, with a separate development environment | One domain for app and API, which web sign-in needs | Decided 29 Dec 2026 |
 | D14 | Docker images and one Helm chart; Docker Compose for small self-hosted setups | | Decided 29 Dec 2026; Compose and layout proposed |
 | D15 | No Cloudflare for now: a plain public entry for production | Fewer moves now; the host names still fit Cloudflare later | No Cloudflare: Decided 29 Dec 2026; entry server proposed |
+| D16 | Schedules have weekdays | Watering every day is rarely right | Decided 29 Dec 2026 |
+| D17 | The app's schedules replace what a controller has. On the first connection with the new firmware, old ones are cleared | One truth; the old ones were typed by hand | Decided 29 Dec 2026 |
 
 ## Open questions
 

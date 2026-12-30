@@ -1,4 +1,6 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <stddef.h>
 #include <string.h>
 #include <time.h>
 #include <sys/time.h>
@@ -12,6 +14,9 @@
 
 static const char *TAG = "device_schedule";
 #define NVS_SCHED_NAMESPACE "sprink_sched"
+
+// The byte for the days was unused before, so schedules saved by older firmware can still be read.
+_Static_assert(offsetof(schedule_profile_t, days) == 41 && sizeof(schedule_profile_t) == 108, "stored schedules would be lost");
 
 static zone_controller_handle_t attached_engine = NULL;
 static schedule_storage_t system_schedules;
@@ -141,12 +146,18 @@ static esp_err_t start_sequence_locked(uint8_t index)
     return ESP_OK;
 }
 
-// Background daemon validating clock times every minute
+static bool runs_on(const schedule_profile_t *p, int weekday)
+{
+    return p->days == 0 || (p->days & (1 << weekday));
+}
+
+// Starts what is due. It looks more often than once a minute, so that no minute is skipped, and handles each one once.
 static void time_trigger_watchdog_task(void *pvParameters)
 {
+    time_t handled = 0; // the last minute, counted from 1970
     while (1)
     {
-        vTaskDelay(pdMS_TO_TICKS(60000)); // Check time every 60 seconds
+        vTaskDelay(pdMS_TO_TICKS(10000));
 
         time_t now;
         struct tm timeinfo;
@@ -159,22 +170,27 @@ static void time_trigger_watchdog_task(void *pvParameters)
         {
             continue;
         }
+        // The clock may be set back a little, which must not start a schedule twice.
+        time_t minute = now / 60;
+        if (minute <= handled && handled - minute < 60)
+        {
+            continue;
+        }
 
         if (xSemaphoreTake(sched_mutex, pdMS_TO_TICKS(100)) == pdTRUE)
         {
+            handled = minute;
             if (!sequence_running)
             {
                 for (uint8_t i = 0; i < MAX_SCHEDULES; i++)
                 {
                     schedule_profile_t *p = &system_schedules.profiles[i];
-                    if (p->is_active && p->has_time_trigger)
+                    if (p->is_active && p->has_time_trigger && p->total_steps > 0 && runs_on(p, timeinfo.tm_wday) &&
+                        timeinfo.tm_hour == p->start_hour && timeinfo.tm_min == p->start_minute)
                     {
-                        if (timeinfo.tm_hour == p->start_hour && timeinfo.tm_min == p->start_minute)
-                        {
-                            ESP_LOGW(TAG, "Time trigger matched for profile %d! Dispatched asynchronously.", i);
-                            start_sequence_locked(i);
-                            break;
-                        }
+                        ESP_LOGW(TAG, "Time trigger matched for profile %d! Dispatched asynchronously.", i);
+                        start_sequence_locked(i);
+                        break;
                     }
                 }
             }
@@ -237,6 +253,57 @@ esp_err_t device_schedule_stop_by_index(uint8_t index)
     return index < MAX_SCHEDULES ? stop_sequence(index) : ESP_ERR_INVALID_ARG;
 }
 
+// Reads a number if there is one. Returns false if it is out of range.
+static bool read_number(const cJSON *root, const char *name, int min, int max, int *out)
+{
+    const cJSON *item = cJSON_GetObjectItem(root, name);
+    if (!cJSON_IsNumber(item))
+        return true;
+    *out = item->valueint;
+    return item->valueint >= min && item->valueint <= max;
+}
+
+// What is missing keeps its value.
+static bool read_profile(const cJSON *root, schedule_profile_t *p)
+{
+    const cJSON *item;
+    if ((item = cJSON_GetObjectItem(root, "name")) && cJSON_IsString(item))
+        strncpy(p->name, item->valuestring, SCHEDULE_NAME_LEN - 1); // fills the rest with zeros
+    if ((item = cJSON_GetObjectItem(root, "is_active")) && cJSON_IsBool(item))
+        p->is_active = cJSON_IsTrue(item);
+    if ((item = cJSON_GetObjectItem(root, "has_time")) && cJSON_IsBool(item))
+        p->has_time_trigger = cJSON_IsTrue(item);
+
+    int hour = p->start_hour, minute = p->start_minute, days = p->days, pause = p->interval_between_sec;
+    if (!read_number(root, "hour", 0, 23, &hour) || !read_number(root, "minute", 0, 59, &minute) ||
+        !read_number(root, "days", 1, SCHEDULE_EVERY_DAY, &days) || !read_number(root, "interval", 0, SCHEDULE_MAX_PAUSE_SEC, &pause))
+        return false;
+    p->start_hour = hour;
+    p->start_minute = minute;
+    p->days = days;
+    p->interval_between_sec = pause;
+
+    const cJSON *steps = cJSON_GetObjectItem(root, "steps");
+    if (!cJSON_IsArray(steps))
+        return true;
+    int total = cJSON_GetArraySize(steps);
+    if (total > 8)
+        return false;
+    memset(p->steps, 0, sizeof(p->steps));
+    for (int i = 0; i < total; i++)
+    {
+        const cJSON *step = cJSON_GetArrayItem(steps, i);
+        int zone = 0, seconds = 0; // both are needed
+        if (!read_number(step, "zone", 1, TOTAL_ZONES, &zone) || !read_number(step, "time", 1, ZONE_MAX_RUN_SEC, &seconds) ||
+            zone == 0 || seconds == 0)
+            return false;
+        p->steps[i].zone_num = zone;
+        p->steps[i].runtime_seconds = seconds;
+    }
+    p->total_steps = total;
+    return true;
+}
+
 esp_err_t device_schedule_update_from_json(uint8_t index, const char *json_str, size_t length)
 {
     if (index >= MAX_SCHEDULES || !json_str)
@@ -246,54 +313,59 @@ esp_err_t device_schedule_update_from_json(uint8_t index, const char *json_str, 
     if (!root)
         return ESP_ERR_INVALID_STATE;
 
+    // Changes go to a copy first, so that a bad value leaves the schedule as it was.
     xSemaphoreTake(sched_mutex, portMAX_DELAY);
-    schedule_profile_t *p = &system_schedules.profiles[index];
-
-    cJSON *item;
-    if ((item = cJSON_GetObjectItem(root, "name")) && cJSON_IsString(item))
-        strncpy(p->name, item->valuestring, SCHEDULE_NAME_LEN - 1);
-    if ((item = cJSON_GetObjectItem(root, "is_active")) && cJSON_IsBool(item))
-        p->is_active = cJSON_IsTrue(item);
-    if ((item = cJSON_GetObjectItem(root, "has_time")) && cJSON_IsBool(item))
-        p->has_time_trigger = cJSON_IsTrue(item);
-    if ((item = cJSON_GetObjectItem(root, "hour")) && cJSON_IsNumber(item))
-        p->start_hour = item->valueint;
-    if ((item = cJSON_GetObjectItem(root, "minute")) && cJSON_IsNumber(item))
-        p->start_minute = item->valueint;
-    if ((item = cJSON_GetObjectItem(root, "interval")) && cJSON_IsNumber(item))
-        p->interval_between_sec = item->valueint;
-
-    cJSON *steps_arr = cJSON_GetObjectItem(root, "steps");
-    if (steps_arr && cJSON_IsArray(steps_arr))
+    schedule_profile_t next = system_schedules.profiles[index];
+    bool ok = read_profile(root, &next);
+    if (ok && memcmp(&next, &system_schedules.profiles[index], sizeof(next)) != 0)
     {
-        p->total_steps = cJSON_GetArraySize(steps_arr);
-        if (p->total_steps > 8)
-            p->total_steps = 8;
+        system_schedules.profiles[index] = next;
 
-        for (int i = 0; i < p->total_steps; i++)
+        // Backup mutations instantly to local storage
+        nvs_handle_t handle;
+        if (nvs_open(NVS_SCHED_NAMESPACE, NVS_READWRITE, &handle) == ESP_OK)
         {
-            cJSON *step = cJSON_GetArrayItem(steps_arr, i);
-            cJSON *z = cJSON_GetObjectItem(step, "zone");
-            cJSON *t = cJSON_GetObjectItem(step, "time");
-            if (z && t)
-            {
-                p->steps[i].zone_num = z->valueint;
-                p->steps[i].runtime_seconds = t->valueint;
-            }
+            nvs_set_blob(handle, "config_blob", &system_schedules, sizeof(schedule_storage_t));
+            nvs_commit(handle);
+            nvs_close(handle);
         }
+        ESP_LOGI(TAG, "Schedule Profile slot %d cleanly written to NVS partition.", index + 1);
     }
-
-    // Backup mutations instantly to local storage
-    nvs_handle_t handle;
-    if (nvs_open(NVS_SCHED_NAMESPACE, NVS_READWRITE, &handle) == ESP_OK)
-    {
-        nvs_set_blob(handle, "config_blob", &system_schedules, sizeof(schedule_storage_t));
-        nvs_commit(handle);
-        nvs_close(handle);
-    }
-
-    ESP_LOGI(TAG, "Schedule Profile slot %d cleanly written to NVS partition.", index + 1);
     xSemaphoreGive(sched_mutex);
     cJSON_Delete(root);
-    return ESP_OK;
+    if (!ok)
+        ESP_LOGE(TAG, "Ignored: schedule %d has a value out of range.", index);
+    return ok ? ESP_OK : ESP_ERR_INVALID_ARG;
+}
+
+char *device_schedule_to_json(uint8_t index, const char *why)
+{
+    if (index >= MAX_SCHEDULES)
+        return NULL;
+    xSemaphoreTake(sched_mutex, portMAX_DELAY);
+    schedule_profile_t p = system_schedules.profiles[index];
+    xSemaphoreGive(sched_mutex);
+
+    cJSON *root = cJSON_CreateObject();
+    const char *zone = getenv("TZ");
+    cJSON_AddStringToObject(root, "why", why);
+    cJSON_AddStringToObject(root, "tz", zone ? zone : "");
+    cJSON_AddStringToObject(root, "name", p.name);
+    cJSON_AddBoolToObject(root, "is_active", p.is_active);
+    cJSON_AddBoolToObject(root, "has_time", p.has_time_trigger);
+    cJSON_AddNumberToObject(root, "hour", p.start_hour);
+    cJSON_AddNumberToObject(root, "minute", p.start_minute);
+    cJSON_AddNumberToObject(root, "days", p.days ? p.days : SCHEDULE_EVERY_DAY);
+    cJSON_AddNumberToObject(root, "interval", p.interval_between_sec);
+    cJSON *steps = cJSON_AddArrayToObject(root, "steps");
+    for (int i = 0; i < p.total_steps && i < 8; i++)
+    {
+        cJSON *step = cJSON_CreateObject();
+        cJSON_AddNumberToObject(step, "zone", p.steps[i].zone_num);
+        cJSON_AddNumberToObject(step, "time", p.steps[i].runtime_seconds);
+        cJSON_AddItemToArray(steps, step);
+    }
+    char *json = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    return json;
 }

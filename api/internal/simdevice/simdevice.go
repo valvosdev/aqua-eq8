@@ -4,6 +4,7 @@ package simdevice
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -17,8 +18,10 @@ import (
 const (
 	zones    = 8
 	slots    = 4
+	maxSteps = 8
 	maxRun   = 2 * time.Hour
-	stepTime = 60 * time.Second
+	maxPause = 3600
+	everyDay = 1<<7 - 1
 )
 
 type Options struct {
@@ -29,34 +32,70 @@ type Options struct {
 	MasterDelay time.Duration
 }
 
+// schedule is a slot. The device's clock runs in UTC.
+type schedule struct {
+	Name     string `json:"name"`
+	IsActive bool   `json:"is_active"`
+	HasTime  bool   `json:"has_time"`
+	Hour     int    `json:"hour"`
+	Minute   int    `json:"minute"`
+	Days     int    `json:"days"`
+	Interval int    `json:"interval"`
+	Steps    []step `json:"steps"`
+}
+
+type step struct {
+	Zone int `json:"zone"`
+	Time int `json:"time"`
+}
+
+type message struct{ topic, payload string }
+
 type Device struct {
 	o      Options
 	logger *slog.Logger
 	prefix string
 	client *mqtt.Client
-	events chan string
+	outbox chan message
 
 	mu      sync.Mutex
 	master  int
 	on      [zones + 1]bool
 	timer   [zones + 1]*time.Timer // opening after the master delay, or closing after maxRun
 	deaf    bool
-	running int // the schedule slot, or -1
+	slots   [slots]schedule
+	running int    // the schedule slot, or -1
+	steps   []step // what is left of it, the current one first
+	pause   time.Duration
 	step    *time.Timer
-	stepAt  int
 }
 
 // Start connects the device. It ends with ctx.
 func Start(ctx context.Context, broker mqtt.Options, o Options, logger *slog.Logger) (*Device, error) {
-	d := &Device{o: o, logger: logger, master: o.Master, running: -1, events: make(chan string, 1024),
+	d := &Device{o: o, logger: logger, master: o.Master, running: -1, outbox: make(chan message, 1024),
 		prefix: "tenant/" + o.Tenant + "/device/" + o.Device + "/"}
+	for i := range d.slots {
+		d.slots[i].Days = everyDay
+	}
+	d.slots[0].Name, d.slots[0].IsActive, d.slots[0].Interval = "Factory Default", true, 20
+	for z := 1; z <= zones; z++ {
+		d.slots[0].Steps = append(d.slots[0].Steps, step{z, 420})
+	}
 	broker.ClientID = "esp32-device-" + o.Device
+	broker.OnConnected = func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		for i := range d.slots {
+			d.reportSchedule(i, "connect")
+		}
+	}
 	client, err := mqtt.Connect(ctx, broker, logger, []string{d.prefix + "zone/+/set", d.prefix + "master/set", d.prefix + "schedule/#"}, d.receive)
 	if err != nil {
 		return nil, err
 	}
 	d.client = client
-	go d.report(ctx)
+	go d.send(ctx)
+	go d.watchClock(ctx)
 	return d, nil
 }
 
@@ -74,6 +113,13 @@ func (d *Device) IsOn(zone int) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.on[zone]
+}
+
+// StartSchedule is the button on the device.
+func (d *Device) StartSchedule(slot int) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.startSchedule(slot)
 }
 
 func (d *Device) receive(topic string, payload []byte) {
@@ -108,9 +154,11 @@ func (d *Device) receive(topic string, payload []byte) {
 		n := number(slots - 1)
 		switch {
 		case n < 0:
-		case part[2] == "start" && d.running < 0:
-			d.running, d.stepAt = n, 0
-			d.nextStep()
+		case part[2] == "set":
+			d.setSchedule(n, payload)
+			d.reportSchedule(n, "set") // also when it was refused
+		case part[2] == "start":
+			d.startSchedule(n)
 		case part[2] == "stop" && d.running == n:
 			d.running = -1
 			d.step.Stop()
@@ -121,23 +169,98 @@ func (d *Device) receive(topic string, payload []byte) {
 	}
 }
 
-// nextStep waters zones 2 to 8, a minute each, whichever slot was started.
-func (d *Device) nextStep() {
-	if d.stepAt > 0 {
-		d.close(d.stepAt + 1)
-	}
-	if d.stepAt++; d.stepAt >= zones {
-		d.running = -1
+// setSchedule keeps what is missing, and changes nothing if a value is out of range.
+func (d *Device) setSchedule(slot int, payload []byte) {
+	next := d.slots[slot]
+	next.Steps = nil
+	if json.Unmarshal(payload, &next) != nil {
 		return
 	}
-	d.open(d.stepAt + 1)
-	d.step = time.AfterFunc(stepTime, func() {
+	if next.Steps == nil {
+		next.Steps = d.slots[slot].Steps
+	}
+	in := func(v, low, high int) bool { return v >= low && v <= high }
+	ok := in(next.Hour, 0, 23) && in(next.Minute, 0, 59) && in(next.Days, 1, everyDay) && in(next.Interval, 0, maxPause) && len(next.Steps) <= maxSteps
+	for _, s := range next.Steps {
+		ok = ok && in(s.Zone, 1, zones) && in(s.Time, 1, int(maxRun/time.Second))
+	}
+	if ok {
+		next.Name = next.Name[:min(len(next.Name), 31)]
+		d.slots[slot] = next
+	}
+	d.logger.Info("simulated device", "schedule", slot, "saved", ok)
+}
+
+func (d *Device) reportSchedule(slot int, why string) {
+	s := d.slots[slot]
+	s.Steps = append([]step{}, s.Steps...) // never null
+	payload, _ := json.Marshal(struct {
+		Why string `json:"why"`
+		TZ  string `json:"tz"`
+		schedule
+	}{why, "", s})
+	d.post(fmt.Sprintf("state/schedule/%d", slot), string(payload))
+}
+
+// watchClock starts what is due. Two schedules at the same minute: only the first runs.
+func (d *Device) watchClock(ctx context.Context) {
+	last := ""
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Second):
+		}
+		now := time.Now().UTC()
+		if minute := now.Format("2006-01-02 15:04"); minute == last {
+			continue
+		} else {
+			last = minute
+		}
+		d.mu.Lock()
+		for i, s := range d.slots {
+			if s.IsActive && s.HasTime && len(s.Steps) > 0 && s.Hour == now.Hour() && s.Minute == now.Minute() && s.Days&(1<<now.Weekday()) != 0 {
+				d.startSchedule(i)
+				break
+			}
+		}
+		d.mu.Unlock()
+	}
+}
+
+func (d *Device) startSchedule(slot int) {
+	if d.running >= 0 || len(d.slots[slot].Steps) == 0 {
+		return
+	}
+	d.running, d.steps, d.pause = slot, d.slots[slot].Steps, time.Duration(d.slots[slot].Interval)*time.Second
+	d.runStep()
+}
+
+// runStep waters the first of the steps that are left, and goes on after the pause.
+func (d *Device) runStep() {
+	now := d.steps[0]
+	d.open(now.Zone)
+	d.later(time.Duration(now.Time)*time.Second, func() {
+		d.close(now.Zone)
+		if d.steps = d.steps[1:]; len(d.steps) == 0 {
+			d.running = -1
+			return
+		}
+		d.later(d.pause, d.runStep)
+	})
+}
+
+// later does something for the running schedule, unless that is stopped before.
+func (d *Device) later(wait time.Duration, then func()) {
+	var t *time.Timer
+	t = time.AfterFunc(wait, func() {
 		d.mu.Lock()
 		defer d.mu.Unlock()
-		if d.running >= 0 {
-			d.nextStep()
+		if d.running >= 0 && d.step == t {
+			then()
 		}
 	})
+	d.step = t
 }
 
 // open waits for the master valve first. Like the firmware, it closes a zone that is already open for that time.
@@ -191,20 +314,24 @@ func (d *Device) after(zone int, wait time.Duration, then func(int)) {
 
 func (d *Device) event(name string, channel int) {
 	d.logger.Info("simulated device", "event", name, "channel", channel)
+	d.post("state", fmt.Sprintf(`{"event":"%s","channel":%d}`, name, channel))
+}
+
+func (d *Device) post(topic, payload string) {
 	select {
-	case d.events <- fmt.Sprintf(`{"event":"%s","channel":%d}`, name, channel):
+	case d.outbox <- message{topic, payload}:
 	default: // the firmware drops them too
 	}
 }
 
-func (d *Device) report(ctx context.Context) {
+func (d *Device) send(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case e := <-d.events:
-			if err := d.client.Publish(ctx, d.prefix+"state", []byte(e)); err != nil && ctx.Err() == nil {
-				d.logger.Warn("event not sent", "error", err)
+		case m := <-d.outbox:
+			if err := d.client.Publish(ctx, d.prefix+m.topic, []byte(m.payload)); err != nil && ctx.Err() == nil {
+				d.logger.Warn("not sent", "topic", m.topic, "error", err)
 			}
 		}
 	}

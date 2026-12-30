@@ -242,3 +242,46 @@ func TestBrokerGoesAndComesBack(t *testing.T) {
 	})
 	eventually(t, "confirmed again", func() bool { return s.status(t, c) == device.Done })
 }
+
+func (s *system) saved(t *testing.T) bool {
+	t.Helper()
+	d, err := s.Device(t.Context(), s.who, s.device.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d.NextRunKnown // only when the device confirmed all four
+}
+
+func TestSchedulesThroughARealBroker(t *testing.T) {
+	t.Parallel()
+	o := broker(t)
+	p := newProxy(t, o.Address)
+	o.Address = p.Addr().String()
+	s := newSystem(t, o, 0, 0)
+	set := func(name string, steps ...device.Step) {
+		t.Helper()
+		if _, err := s.SetSchedule(t.Context(), s.who, s.device.ID, 2, device.Plan{Name: name, Steps: steps}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("Lawn", device.Step{ZoneNumber: 3, Seconds: 1}, device.Step{ZoneNumber: 5, Seconds: 600})
+	eventually(t, "saved, and the factory default cleared", func() bool { return s.saved(t) })
+
+	s.sim.StartSchedule(0)
+	if s.sim.IsOn(1) {
+		t.Fatal("the factory default is still there")
+	}
+	s.sim.StartSchedule(1)
+	eventually(t, "zone 3 on", func() bool { return s.state(t, 3) == device.On })
+	eventually(t, "zone 5 after it", func() bool { return s.state(t, 3) == device.Off && s.state(t, 5) == device.On })
+
+	p.set(true)
+	eventually(t, "noticed", func() bool { _, err := s.StopAll(t.Context(), s.who, s.device.ID, ""); return err != nil })
+	set("Beds", device.Step{ZoneNumber: 4, Seconds: 60})
+	time.Sleep(500 * time.Millisecond)
+	if s.saved(t) {
+		t.Fatal("saved without a connection")
+	}
+	p.set(false)
+	eventually(t, "saved after the break", func() bool { return s.saved(t) })
+}

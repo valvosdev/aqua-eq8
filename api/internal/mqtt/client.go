@@ -28,6 +28,8 @@ type Options struct {
 	KeyFile    string
 	ServerName string
 	ClientID   string
+	// OnConnected, if set, runs on every connection, once messages can be sent and received.
+	OnConnected func()
 }
 
 // Client is one connection to the broker. It connects in the background and again whenever the connection breaks.
@@ -58,6 +60,9 @@ func Connect(ctx context.Context, o Options, logger *slog.Logger, topics []strin
 				if subscribe(ctx, conn, topics, logger) {
 					c.connected.Store(true)
 					logger.Info("connected to the MQTT broker")
+					if o.OnConnected != nil {
+						o.OnConnected()
+					}
 				}
 			}()
 		},

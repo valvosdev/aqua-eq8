@@ -66,6 +66,11 @@ func (n *noting) SaveZone(ctx context.Context, z *device.Zone) error {
 	return n.Store.SaveZone(ctx, z)
 }
 
+func (n *noting) SaveSchedule(ctx context.Context, s *device.Schedule) error {
+	n.change.Device = true
+	return n.Store.SaveSchedule(ctx, s)
+}
+
 func (n *noting) AddCommand(ctx context.Context, c *device.Command) error {
 	n.change.Commands = append(n.change.Commands, c.ID)
 	return n.Store.AddCommand(ctx, c)

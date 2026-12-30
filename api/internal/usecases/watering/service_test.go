@@ -104,6 +104,10 @@ func (w *world) SwitchZone(_ context.Context, to device.Address, zone int, on bo
 	return w.record("%s/%s zone %d %v", to.Tenant, to.Device, zone, on)
 }
 
+func (w *world) SendSchedule(_ context.Context, to device.Address, slot int, p device.Plan) error {
+	return w.record("schedule %d %s", slot, p.Name)
+}
+
 func (w *world) StopSchedules(context.Context, device.Address) error {
 	return w.record("stop schedules")
 }
