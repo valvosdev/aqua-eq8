@@ -1,5 +1,5 @@
 import { ApiError } from "../api/error";
-import type { Activity, DashboardSnapshot, DashboardSource, Zone } from "./source";
+import type { Activity, DashboardSnapshot, DashboardSource, NextRun, Plan, Schedule, Zone } from "./source";
 
 export const DEMO_MODES = ["normal", "offline", "failing", "empty", "loading", "error"] as const;
 export type DemoMode = (typeof DEMO_MODES)[number];
@@ -8,6 +8,8 @@ export type DemoMode = (typeof DEMO_MODES)[number];
 const ANSWER_MS = 400;
 /** After this long without an answer a command has failed. */
 const NO_ANSWER_MS = 5_000;
+/** How long the pretend device takes to confirm a schedule. */
+const CONFIRM_MS = 1_500;
 /** The firmware's pause between opening the master valve and the zone. */
 const MASTER_DELAY_MS = 5_000;
 const MINUTE = 60_000;
@@ -36,6 +38,18 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let activity: Activity[] = [];
 
+  const plan = (name: string, startTime: string | null, days: number[], steps: [zone: number, minutes: number][], isActive = true): Plan => ({
+    name, startTime, days, isActive, pauseSeconds: 20, steps: steps.map(([zoneNumber, minutes]) => ({ zoneNumber, seconds: minutes * 60 })),
+  });
+  // Every other day from tomorrow, so that the next run is always tomorrow.
+  const lawnDays = [1, 3, 5].map((ahead) => ((new Date(created).getDay() + ahead + 6) % 7) + 1).sort();
+  const schedules: Schedule[] = [
+    plan("Morning lawns", "06:00", lawnDays, [[2, 20], [5, 15]]),
+    plan("Vegetables", "19:30", [1, 2, 3, 4, 5], [[4, 10], [7, 5]], false),
+    plan("", null, [1, 2, 3, 4, 5, 6, 7], []),
+    plan("", null, [1, 2, 3, 4, 5, 6, 7], []),
+  ].map((each, i) => ({ ...each, slot: i + 1, status: "saved", waitingSince: null }));
+
   const at = (ms: number) => new Date(ms).toISOString();
   function record(zone: DemoZone, kind: "on" | "off", when: number) {
     const open = activity.find((run) => run.zoneNumber === zone.number && !run.endedAt);
@@ -60,10 +74,7 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
 
   function snapshot(): DashboardSnapshot {
     const now = { live: true, updatedAt: at(Date.now()) };
-    if (mode === "empty") return { ...now, device: null, zones: [], nextRun: null, activity: [] };
-    const tomorrow = new Date(created);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    tomorrow.setHours(6, 0, 0, 0);
+    if (mode === "empty") return { ...now, device: null, zones: [], nextRun: null, activity: [], schedules: [] };
     const state = (zone: DemoZone): Zone["state"] => (zone.endsAt ? "on" : zone.opensAt ? "waiting" : "off");
     const busy = others.some((zone) => state(zone) !== "off");
     return {
@@ -74,9 +85,11 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
         name: zone.name,
         state: zone === master ? (busy ? "on" : "off") : state(zone),
         isMaster: zone === master,
+        maxSeconds: 3600,
         endsAt: zone.endsAt ? at(zone.endsAt) : null,
       })),
-      nextRun: { scheduleName: "Morning lawns", startsAt: tomorrow.toISOString() },
+      ...(schedules.every(({ status }) => status === "saved") ? { nextRun: nextRun(schedules) } : {}),
+      schedules: schedules.map((schedule) => ({ ...schedule })),
       activity: activity.map((run) => ({ ...run })).sort((a, b) => b.startedAt.localeCompare(a.startedAt) || Number(b.id) - Number(a.id)).slice(0, 6),
     };
   }
@@ -150,6 +163,35 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
       const zone = find(number);
       await command(() => close(zone, Date.now()));
     },
+    saveSchedule: async (slot, next) => {
+      await sleep(ANSWER_MS);
+      const saved = Date.now();
+      schedules[slot - 1] = { ...next, slot, status: "waiting", waitingSince: at(saved) };
+      publish();
+      if (mode !== "normal") return; // the server has it, but the controller doesn't answer
+      setTimeout(() => {
+        const schedule = schedules[slot - 1]!;
+        if (schedule.waitingSince !== at(saved)) return;
+        Object.assign(schedule, { status: "saved", waitingSince: null });
+        publish();
+      }, CONFIRM_MS);
+    },
     stopAll: () => command(() => others.forEach((zone) => close(zone, Date.now()))),
   };
+}
+
+/** The first start after now, by the clock of this phone or browser. */
+function nextRun(schedules: Schedule[]): NextRun | null {
+  const starts = schedules.flatMap(({ slot, name, isActive, startTime, days, steps }) => {
+    if (!isActive || !startTime || steps.length === 0) return [];
+    const [hours, minutes] = startTime.split(":").map(Number);
+    return [0, 1, 2, 3, 4, 5, 6, 7].flatMap((ahead) => {
+      const start = new Date();
+      start.setDate(start.getDate() + ahead);
+      start.setHours(hours!, minutes, 0, 0);
+      if (start.getTime() <= Date.now() || !days.includes(start.getDay() || 7)) return [];
+      return { slot, scheduleName: name, startsAt: start.toISOString(), utcOffsetSeconds: -start.getTimezoneOffset() * 60 };
+    });
+  });
+  return starts.sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0] ?? null;
 }

@@ -12,7 +12,10 @@ import { AccountScreen } from "./screens/AccountScreen";
 import { ConfirmEmailScreen } from "./screens/ConfirmEmailScreen";
 import { DashboardScreen } from "./screens/DashboardScreen";
 import { ForgotPasswordRoutes, ForgotPasswordScreen, NewPasswordScreen, ResetCodeScreen } from "./screens/ForgotPasswordScreens";
+import { GardenRoutes } from "./screens/GardenRoutes";
 import { NotFoundScreen } from "./screens/NotFoundScreen";
+import { ScheduleFormScreen } from "./screens/ScheduleFormScreen";
+import { SchedulesScreen } from "./screens/SchedulesScreen";
 import { SignInScreen } from "./screens/SignInScreen";
 import { SignUpScreen } from "./screens/SignUpScreen";
 import { StartScreen } from "./screens/StartScreen";
@@ -69,7 +72,14 @@ function Routes({ config }: { config: AppConfig }) {
       {
         element: <SignedInOnly />,
         children: [
-          { path: "/dashboard", element: <DashboardScreen /> },
+          {
+            element: <GardenRoutes />,
+            children: [
+              { path: "/dashboard", element: <DashboardScreen /> },
+              { path: "/schedules", element: <SchedulesScreen /> },
+              { path: "/schedules/:slot", element: <ScheduleFormScreen /> },
+            ],
+          },
           { path: "/account", element: <AccountScreen /> },
         ],
       },

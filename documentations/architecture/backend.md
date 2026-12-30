@@ -90,7 +90,7 @@ erDiagram
 | `refresh_tokens` | `user_id`, `family_id`, `token_hash`, `expires_at`, `used_at`, `revoked_at` |
 | `devices` | `account_id`, `mqtt_tenant_id`, `mqtt_device_id`, `name`, `master_delay_seconds`, `last_seen_at`, `time_zone` (POSIX, as reported); 🟣 `firmware`, `online`, `config_version` |
 | `zones` | `device_id`, `number` (1–8), `name`, `state`, `reported_at`, `is_master`, `max_seconds`, `ends_at`, `close_at` |
-| `schedules` | `device_id`, `slot` (1–4), `name`, `is_active`, `start_minute`, `days` (bits, lowest is Sunday), `pause_seconds`, `steps` (JSON), `saved_at`, `send_at`, `attempts`; always four per device |
+| `schedules` | `device_id`, `slot` (1–4), `name`, `is_active`, `start_minute`, `days` (bits, lowest is Sunday), `pause_seconds`, `steps` (JSON), `saved_at`, `waiting_since`, `send_at`, `attempts`; always four per device |
 | `commands` | `device_id`, `user_id`, `kind`, `zone_number`, `seconds`, `status`, `reason`, `idempotency_key`, `expires_at`, `settled_at` |
 | `zone_runs` | `device_id`, `zone_number`, `source` (`app`, `controller`), `user_id`, `started_at`, `ended_at`; at most one open per zone |
 

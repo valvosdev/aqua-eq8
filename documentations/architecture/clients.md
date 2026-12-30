@@ -93,8 +93,16 @@ A password reset is kept in memory only, for as long as one of its three steps i
 The dashboard uses it through `createApiSource` in `packages/client/src/dashboard/apiSource.ts`. The result of a command comes over the
 stream; the source also asks for it every 2 seconds, so that a lost stream doesn't leave a tap without an answer.
 
-What the firmware doesn't report, the dashboard doesn't claim: whether the controller is online, the state of the master valve, the next
-run, and whether a button or a schedule opened a zone.
+`GardenProvider` holds that source for all signed-in screens, so going from the dashboard to the schedules keeps the connection.
+
+What the firmware doesn't report, the dashboard doesn't claim: whether the controller is online, the state of the master valve, and
+whether a button or a schedule opened a zone. The next run is shown only once the controller has confirmed all four schedules.
+
+## Schedules
+
+The rules are in `packages/client/src/schedules`: the form with its checks, the text for days and times, and which schedule is skipped
+when two overlap. The API checks the same limits again. A schedule shows "Waiting for the controller" until the controller has
+confirmed it, and after 2 minutes a hint that the controller may be off.
 
 Development builds can switch the dashboard to demo data. That is the only place where it is used.
 

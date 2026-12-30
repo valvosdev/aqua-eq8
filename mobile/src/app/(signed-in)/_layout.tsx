@@ -1,3 +1,4 @@
+import { GardenProvider } from "@aqua-eq8/client";
 import { Stack } from "expo-router";
 import { useTheme } from "../../theme/useTheme";
 
@@ -6,5 +7,9 @@ export const unstable_settings = { initialRouteName: "dashboard" };
 
 export default function SignedInLayout() {
   const theme = useTheme();
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }} />;
+  return (
+    <GardenProvider>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }} />
+    </GardenProvider>
+  );
 }

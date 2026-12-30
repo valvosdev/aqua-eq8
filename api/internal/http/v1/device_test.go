@@ -152,7 +152,7 @@ func TestDeviceEndpoints(t *testing.T) {
 		}
 		if tc.body == schedule && tc.status == 200 {
 			got, _ := json.Marshal(body)
-			want := `{"days":[1,7],"is_active":true,"name":"Lawn","pause_seconds":20,"slot":2,"start_time":"06:30","status":"waiting","steps":[{"seconds":600,"zone_number":3}]}`
+			want := `{"days":[1,7],"is_active":true,"name":"Lawn","pause_seconds":20,"slot":2,"start_time":"06:30","status":"waiting","steps":[{"seconds":600,"zone_number":3}],"waiting_since":null}`
 			if string(got) != want {
 				t.Errorf("schedule %s, want %s", got, want)
 			}

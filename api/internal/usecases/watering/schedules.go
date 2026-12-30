@@ -56,8 +56,8 @@ func (s *ServiceImpl) SetSchedule(ctx context.Context, who Caller, deviceID uuid
 		if out.Same(p) {
 			return nil // nothing to send, or it is on its way already
 		}
-		now := s.now()
-		out.Plan, out.SavedAt, out.SendAt, out.Attempts = p, nil, &now, 0
+		out.Plan = p
+		out.Send(s.now())
 		return tx.SaveSchedule(ctx, out)
 	})
 	if err != nil {
@@ -102,12 +102,12 @@ func scheduleReported(ctx context.Context, tx Store, d *device.Device, slot int,
 		case same && s.SavedAt != nil:
 			continue
 		case same:
-			s.SavedAt, s.SendAt, s.Attempts = &now, nil, 0
+			s.SavedAt, s.WaitingSince, s.SendAt, s.Attempts = &now, nil, nil, 0
 		case s.Slot == slot && (r.Connected || s.SavedAt != nil):
 			// It missed something, or someone else changed it. The user's plan counts.
-			s.SavedAt, s.SendAt, s.Attempts = nil, &now, 0
+			s.Send(now)
 		case first && s.SavedAt == nil && s.SendAt == nil:
-			s.SendAt = &now // now it is clear that the device can answer
+			s.Send(now) // now it is clear that the device can answer
 		default:
 			continue // it answers an earlier plan, or refuses this one, which is sent again anyway
 		}

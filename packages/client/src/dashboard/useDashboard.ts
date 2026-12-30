@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import type { DashboardSnapshot, DashboardSource, Zone } from "./source";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import type { DashboardSource, Zone } from "./source";
+import { useSnapshot } from "./useSnapshot";
 
 /** What a zone shows. `starting` and `stopping`: a command is under way and the device hasn't answered. */
 export type ZoneStatus = Zone["state"] | "starting" | "stopping";
@@ -23,27 +24,12 @@ export const DEFAULT_DURATION_MINUTES = 10;
  * app is in the background.
  */
 export function useDashboard(source: DashboardSource, onZoneChange: (changes: ZoneChange[]) => void, visible = true) {
-  const [snapshot, setSnapshot] = useState<DashboardSnapshot>();
-  const [error, setError] = useState<Error>();
-  const [attempt, setAttempt] = useState(0);
+  const { snapshot, error, retry } = useSnapshot(source, visible);
   const [pending, setPending] = useState<Record<number, "starting" | "stopping" | undefined>>({});
   const [failures, setFailures] = useState<Record<number, unknown>>({});
   const [all, setAll] = useState<{ busy: boolean; failure?: unknown }>({ busy: false });
   /** Zone numbers with a command under way; 0 is "stop all". The state alone changes too late for a fast double tap. */
   const running = useRef(new Set<number>());
-
-  useEffect(() => {
-    if (!visible) return;
-    return source.subscribe((next) => {
-      setSnapshot(next);
-      setError(undefined);
-    }, setError);
-  }, [source, attempt, visible]);
-
-  const retry = useCallback(() => {
-    setError(undefined);
-    setAttempt((current) => current + 1);
-  }, []);
 
   async function command(zone: number, kind: "starting" | "stopping", work: () => Promise<void>) {
     if (running.current.has(zone)) return;

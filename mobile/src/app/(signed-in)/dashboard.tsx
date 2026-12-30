@@ -1,5 +1,5 @@
 import {
-  DEMO_MODES, describeActivity, errorText, formatWhen, radius, spacing, useAuth, useDashboard, useDashboardSource,
+  DEMO_MODES, describeActivity, errorText, formatControllerWhen, formatWhen, isElsewhere, radius, spacing, useAuth, useDashboard, useGarden,
   type DashboardSnapshot, type DashboardSource, type DemoMode, type ZoneChange, type ZoneView,
 } from "@aqua-eq8/client";
 import { useRouter } from "expo-router";
@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { AccessibilityInfo, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "../../components/Button";
+import { Card } from "../../components/Card";
 import { DurationSheet } from "../../components/DurationSheet";
 import { Failure } from "../../components/Failure";
 import { Message } from "../../components/Message";
@@ -18,8 +19,7 @@ import { useVisible } from "../../useVisible";
 
 /** Where signed-in users land. Development builds can show made-up data instead of the real garden. */
 export default function DashboardScreen() {
-  const [mode, setMode] = useState<DemoMode>();
-  const source = useDashboardSource(mode);
+  const { source, demo: mode, setDemo: setMode } = useGarden();
   return (
     <SafeAreaView style={styles.screen}>
       <Garden key={mode ?? "real"} source={source} top={<Top mode={mode} onMode={setMode} />} />
@@ -37,7 +37,10 @@ function Top({ mode, onMode }: { mode?: DemoMode; onMode: (mode?: DemoMode) => v
         <Text color="primary" bold>
           {t("app.name")}
         </Text>
-        <Button kind="link" label={t("account.title")} onPress={() => router.push("/account")} />
+        <View style={styles.links}>
+          <Button kind="link" label={t("schedules.title")} onPress={() => router.push("/schedules")} />
+          <Button kind="link" label={t("account.title")} onPress={() => router.push("/account")} />
+        </View>
       </View>
       <Text size="xl" bold accessibilityRole="header">
         {t("dashboard.title")}
@@ -190,8 +193,13 @@ function Later({ snapshot: { nextRun, activity, zones } }: { snapshot: Dashboard
           </Text>
           {nextRun ? (
             <>
-              <Text bold>{formatWhen(t, nextRun.startsAt)}</Text>
+              <Text bold>{formatControllerWhen(t, nextRun.startsAt, nextRun.utcOffsetSeconds)}</Text>
               <Text>{nextRun.scheduleName}</Text>
+              {isElsewhere(nextRun) && (
+                <Text size="sm" color="textMuted">
+                  {t("dashboard.controllerTime")}
+                </Text>
+              )}
             </>
           ) : (
             <Text color="textMuted">{t("dashboard.noNextRun")}</Text>
@@ -220,11 +228,6 @@ function Later({ snapshot: { nextRun, activity, zones } }: { snapshot: Dashboard
       )}
     </>
   );
-}
-
-function Card({ children }: { children: ReactNode }) {
-  const theme = useTheme();
-  return <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>{children}</View>;
 }
 
 /** Two columns. Tiles in a row are equally high. */
@@ -265,7 +268,7 @@ const styles = StyleSheet.create({
   words: { flexShrink: 1 },
   dot: { width: 10, height: 10, borderWidth: 2, borderRadius: 5 },
   gridRow: { flexDirection: "row", gap: spacing.md },
-  card: { gap: spacing.sm, padding: spacing.md, borderWidth: 1, borderRadius: radius.md },
+  links: { flexDirection: "row", gap: spacing.md },
   bottom: { gap: spacing.sm, padding: spacing.md, borderTopWidth: 1 },
   placeholders: { gap: spacing.md },
   placeholderName: { width: 160, height: 50 },

@@ -4,14 +4,18 @@ export { register, resendCode, verifyEmail, type Registration, type SignUpInput 
 export { login, type Session } from "./api/session";
 export { createDemoSource, DEMO_MODES, type DemoMode } from "./dashboard/demoSource";
 export { createApiSource } from "./dashboard/apiSource";
-export { useDashboardSource } from "./dashboard/useDashboardSource";
-export type { Activity, DashboardSnapshot, DashboardSource, Zone, ZoneState } from "./dashboard/source";
+export { GardenProvider, useGarden } from "./dashboard/GardenContext";
+export { useSnapshot } from "./dashboard/useSnapshot";
+export type { Activity, DashboardSnapshot, DashboardSource, NextRun, Plan, Schedule, Zone, ZoneState } from "./dashboard/source";
 export {
   DEFAULT_DURATION_MINUTES, DURATIONS_MINUTES, useDashboard,
   type ZoneChange, type ZoneStatus, type ZoneView,
 } from "./dashboard/useDashboard";
-export { describeActivity } from "./dashboard/describeActivity";
-export { formatWhen } from "./dashboard/when";
+export { describeActivity, formatDuration } from "./dashboard/describeActivity";
+export { formatClock, formatControllerWhen, formatWhen, isElsewhere } from "./dashboard/when";
+export { describeDays, describePlan, findOverlap, isSetUp, totalSeconds, UNCONFIRMED_MS, WEEK, zoneName, type Overlap } from "./schedules/plan";
+export { maxMinutes, useScheduleForm, type FormStep, type ScheduleField } from "./schedules/useScheduleForm";
+export { useScheduleSwitch } from "./schedules/useScheduleSwitch";
 export { ForgotPasswordFlow, useForgotPassword } from "./forgotPassword/ForgotPasswordFlow";
 export {
   createLiveUpdates, type Command, type CommandStatus, type Device, type DeviceZone, type LiveHandlers, type LiveUpdates,

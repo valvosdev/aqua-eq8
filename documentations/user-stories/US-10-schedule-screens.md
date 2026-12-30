@@ -33,32 +33,44 @@ Out:
 9. **Controller silent.** Given a schedule has been waiting for over 2 minutes, then I see that the controller hasn't confirmed it.
 10. **Viewer.** Then a viewer sees the schedules but can't change them.
 
+11. **Without a start time.** Then only schedule 1 can be saved, because the button on the controller starts that one.
+
 ## API
 
-From [US-09](US-09-schedule-sync.md). Nothing new, except perhaps the controller's time zone in a form the apps can show.
+From [US-09](US-09-schedule-sync.md), with two additions:
+
+- A schedule has `waiting_since`: when it was changed without the controller having confirmed it. Empty once it is saved, and for a
+  controller that never reported its schedules.
+- `next_run` has `utc_offset_seconds`: how far the controller's clock is ahead of UTC at that time.
 
 ## Screens
 
-- **Web**: "Schedules" in the navigation: a list, with the form on its own page.
-- **Mobile**: a "Schedules" tab with the same list, and the form as a screen.
+- **Both**: a "Schedules" link beside "Account" on the dashboard opens the list. The form is a page of its own.
+- Zones are added with one button each and watered from top to bottom. "Move up" changes the order. Times are in whole minutes.
+- Saving returns to the list. What is typed is lost when leaving without saving.
+- If the controller's clock differs from the phone's or browser's, the next run says "Controller's time".
 
 ## Tasks
 
+API
+
+- [x] `waiting_since` and `utc_offset_seconds`; tests
+
 Shared client
 
-- [ ] Schedules in the source and the demo, saving, description of days and times, overlap check, texts; tests
+- [x] Schedules in the source and the demo, saving, description of days and times, overlap check, texts; tests
 
 Mobile
 
-- [ ] List, form, next run; tests
+- [x] List, form, next run; tests
 
 Web
 
-- [ ] List, form, next run; tests
+- [x] List, form, next run; tests
 
 Review
 
-- [ ] Try it against the local API and the simulated device
+- [x] Try it against the local API and the simulated device
 
 ## Depends on
 

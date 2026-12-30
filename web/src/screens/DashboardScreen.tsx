@@ -1,6 +1,6 @@
 import {
-  DEFAULT_DURATION_MINUTES, DEMO_MODES, DURATIONS_MINUTES, describeActivity, errorText, formatCountdown, formatWhen, useAuth, useCountdown, useDashboard,
-  useDashboardSource,
+  DEFAULT_DURATION_MINUTES, DEMO_MODES, DURATIONS_MINUTES, describeActivity, errorText, formatControllerWhen, formatCountdown, formatWhen,
+  isElsewhere, useAuth, useCountdown, useDashboard, useGarden,
   type DashboardSnapshot, type DashboardSource, type DemoMode, type ZoneChange, type ZoneView,
 } from "@aqua-eq8/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -12,15 +12,19 @@ import { useVisible } from "../useVisible";
 /** Where signed-in users land. Development builds can show made-up data instead of the real garden. */
 export function DashboardScreen() {
   const { t } = useTranslation();
-  const [mode, setMode] = useState<DemoMode>();
-  const source = useDashboardSource(mode);
+  const { source, demo: mode, setDemo: setMode } = useGarden();
   return (
     <main className="page wide">
       <header className="topbar">
         <p className="brand">{t("app.name")}</p>
-        <Link className="text-link" to="/account">
-          {t("account.title")}
-        </Link>
+        <nav className="links">
+          <Link className="text-link" to="/schedules">
+            {t("schedules.title")}
+          </Link>
+          <Link className="text-link" to="/account">
+            {t("account.title")}
+          </Link>
+        </nav>
       </header>
       <h1>{t("dashboard.title")}</h1>
       {import.meta.env.DEV && (
@@ -229,9 +233,15 @@ function Aside({ snapshot: { nextRun, activity, zones } }: { snapshot: Dashboard
           <h2>{t("dashboard.nextRun")}</h2>
           {nextRun ? (
             <p>
-              <strong>{formatWhen(t, nextRun.startsAt)}</strong>
+              <strong>{formatControllerWhen(t, nextRun.startsAt, nextRun.utcOffsetSeconds)}</strong>
               <br />
               {nextRun.scheduleName}
+              {isElsewhere(nextRun) && (
+                <>
+                  <br />
+                  <span className="muted small">{t("dashboard.controllerTime")}</span>
+                </>
+              )}
             </p>
           ) : (
             <p className="muted">{t("dashboard.noNextRun")}</p>

@@ -54,8 +54,8 @@ func (w *world) expectSaved(slot int, want bool) {
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	if got := d.Schedule(slot).SavedAt != nil; got != want {
-		w.t.Fatalf("schedule %d saved: %v", slot, got)
+	if s := d.Schedule(slot); (s.SavedAt != nil) != want || (s.WaitingSince == nil) != want {
+		w.t.Fatalf("schedule %d saved at %v, waiting since %v", slot, s.SavedAt, s.WaitingSince)
 	}
 }
 

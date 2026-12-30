@@ -1,5 +1,5 @@
 import { ApiError } from "../api/error";
-import type { Activity } from "../dashboard/source";
+import type { Activity, NextRun, Schedule } from "../dashboard/source";
 import { createEventReader } from "./eventReader";
 
 export interface DeviceZone {
@@ -22,6 +22,9 @@ export interface Device {
   zones: DeviceZone[];
   /** The last waterings, newest first. An older server doesn't send them. */
   activity?: Activity[];
+  schedules?: Schedule[];
+  /** Null: nothing is scheduled. Left out: unknown. */
+  nextRun?: NextRun | null;
 }
 
 export type CommandStatus = "pending" | "sent" | "done" | "failed";
@@ -196,6 +199,24 @@ export const toDevice = (d: any): Device => ({
   activity: d.activity?.map((a: any) => ({
     id: a.id, zoneNumber: a.zone_number, source: a.source, user: a.user, startedAt: a.started_at, endedAt: a.ended_at,
   })),
+  schedules: d.schedules?.map(toSchedule),
+  ...(d.next_run === undefined ? {} : { nextRun: d.next_run && toNextRun(d.next_run) }),
+});
+
+const toNextRun = (r: any): NextRun => ({
+  slot: r.slot, scheduleName: r.name, startsAt: r.starts_at, utcOffsetSeconds: r.utc_offset_seconds,
+});
+
+export const toSchedule = (s: any): Schedule => ({
+  slot: s.slot,
+  name: s.name,
+  isActive: s.is_active,
+  startTime: s.start_time,
+  days: s.days,
+  pauseSeconds: s.pause_seconds,
+  steps: s.steps.map((step: any) => ({ zoneNumber: step.zone_number, seconds: step.seconds })),
+  status: s.status,
+  waitingSince: s.waiting_since,
 });
 
 export const toCommand = (c: any): Command => ({

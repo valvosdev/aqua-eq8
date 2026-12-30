@@ -38,6 +38,11 @@ type Plan struct {
 	Steps        []Step `gorm:"serializer:json"`
 }
 
+// Send makes the schedule due now.
+func (s *Schedule) Send(now time.Time) {
+	s.SavedAt, s.WaitingSince, s.SendAt, s.Attempts = nil, &now, &now, 0
+}
+
 // Same says whether two plans water in the same way. The days don't matter without a start time.
 func (p Plan) Same(o Plan) bool {
 	if (p.StartMinute == nil) != (o.StartMinute == nil) || p.StartMinute != nil && (*p.StartMinute != *o.StartMinute || p.Days != o.Days) {
@@ -54,6 +59,8 @@ type Schedule struct {
 	Plan
 	// SavedAt is when the device reported exactly this plan. Nil: it may still have another.
 	SavedAt *time.Time
+	// WaitingSince is when it changed without the device having confirmed it yet. Nil too before anything was sent.
+	WaitingSince *time.Time
 	// SendAt is when to send it next.
 	SendAt   *time.Time
 	Attempts int

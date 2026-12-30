@@ -212,7 +212,8 @@ func deviceBody(d *device.Device) map[string]any {
 	if d.NextRunKnown { // left out otherwise: null means that nothing will run
 		body["next_run"] = nil
 		if r := d.NextRun; r != nil {
-			body["next_run"] = map[string]any{"slot": r.Slot, "name": r.Name, "starts_at": utc(&r.StartsAt)}
+			_, offset := r.StartsAt.Zone()
+			body["next_run"] = map[string]any{"slot": r.Slot, "name": r.Name, "starts_at": utc(&r.StartsAt), "utc_offset_seconds": offset}
 		}
 	}
 	return body
@@ -235,7 +236,7 @@ func scheduleBody(s *device.Schedule) map[string]any {
 	}
 	return map[string]any{
 		"slot": s.Slot, "name": s.Name, "is_active": s.IsActive, "start_time": start, "days": days, "pause_seconds": s.PauseSeconds,
-		"steps": s.Steps, "status": status,
+		"steps": s.Steps, "status": status, "waiting_since": utc(s.WaitingSince),
 	}
 }
 

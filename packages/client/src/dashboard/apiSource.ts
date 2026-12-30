@@ -1,6 +1,7 @@
 import { ApiError } from "../api/error";
-import { createLiveUpdates, toCommand, toDevice, type Command, type Device } from "../realtime/liveUpdates";
+import { createLiveUpdates, toCommand, toDevice, toSchedule, type Command, type Device } from "../realtime/liveUpdates";
 import type { SessionManager } from "../session/manager";
+import { samePlan } from "../schedules/plan";
 import type { DashboardSnapshot, DashboardSource } from "./source";
 
 /** How often to ask for a command's result, in case live updates don't bring it. */
@@ -34,6 +35,8 @@ export function createApiSource({ request, open }: Pick<SessionManager, "request
       // The firmware says nothing when the master valve opens or closes. "Off" would be wrong while another zone runs.
       zones: device?.zones.map((zone) => (zone.isMaster ? { ...zone, state: "unknown" } : zone)) ?? [],
       activity: device ? device.activity : [],
+      schedules: device ? device.schedules : [],
+      ...(device && "nextRun" in device ? { nextRun: device.nextRun } : {}),
       live: isLive,
       updatedAt: new Date(heardAt).toISOString(),
     };
@@ -145,12 +148,35 @@ export function createApiSource({ request, open }: Pick<SessionManager, "request
       updates.start();
       return () => {
         listeners.delete(listener);
-        if (listeners.size === 0) updates.stop();
+        // Not at once: the next screen may be about to listen.
+        void Promise.resolve().then(() => listeners.size === 0 && updates.stop());
       };
     },
     startZone: (zone, seconds) => command(`/zones/${zone}/commands`, { action: "on", seconds }),
     stopZone: (zone) => command(`/zones/${zone}/commands`, { action: "off" }),
     stopAll: () => command("/stop"),
+    async saveSchedule(slot, plan) {
+      const device = devices?.[0];
+      if (!device) throw new ApiError("device_not_found", 404);
+      const saved = toSchedule(
+        await request("PUT", `/api/v1/devices/${device.id}/schedules/${slot}`, {
+          name: plan.name,
+          is_active: plan.isActive,
+          start_time: plan.startTime,
+          days: plan.days,
+          pause_seconds: plan.pauseSeconds,
+          steps: plan.steps.map(({ zoneNumber, seconds }) => ({ zone_number: zoneNumber, seconds })),
+        }),
+      );
+      // Live updates may have brought this already, or even that the controller has it.
+      devices = devices?.map((each) => {
+        const known = each.schedules?.find((schedule) => schedule.slot === slot);
+        if (each.id !== device.id || !known || samePlan(known, saved)) return each;
+        const { nextRun: _old, ...rest } = each;
+        return { ...rest, schedules: each.schedules?.map((schedule) => (schedule.slot === slot ? saved : schedule)) };
+      });
+      publish();
+    },
   };
 }
 

@@ -9,6 +9,8 @@ export interface Zone {
   state: ZoneState;
   /** Opens by itself while another zone needs water, and can't be started alone. */
   isMaster: boolean;
+  /** How long it may run at most. */
+  maxSeconds: number;
   /** UTC. Null too for a zone that a button or a schedule opened. */
   endsAt: string | null;
 }
@@ -26,6 +28,40 @@ export interface Activity {
   endedAt: string | null;
 }
 
+export interface ScheduleStep {
+  zoneNumber: number;
+  seconds: number;
+}
+
+/** What a schedule does: its zones one after another. */
+export interface Plan {
+  name: string;
+  isActive: boolean;
+  /** "06:30" by the controller's clock. Null: it only runs when started at the controller. */
+  startTime: string | null;
+  /** 1 is Monday, 7 is Sunday. */
+  days: number[];
+  pauseSeconds: number;
+  steps: ScheduleStep[];
+}
+
+export interface Schedule extends Plan {
+  /** 1 to 4. */
+  slot: number;
+  /** `saved`: the controller has it. */
+  status: "waiting" | "saved";
+  /** Null once it is saved, and for a controller that never reported its schedules. */
+  waitingSince: string | null;
+}
+
+export interface NextRun {
+  slot: number;
+  scheduleName: string;
+  startsAt: string;
+  /** How far the controller's clock is ahead of UTC then. */
+  utcOffsetSeconds: number;
+}
+
 export interface DashboardSnapshot {
   device: {
     id: string;
@@ -41,7 +77,9 @@ export interface DashboardSnapshot {
   updatedAt: string;
   zones: Zone[];
   /** Null: nothing is scheduled. Left out: unknown. */
-  nextRun?: { scheduleName: string; startsAt: string } | null;
+  nextRun?: NextRun | null;
+  /** All four, by slot. Left out: unknown. */
+  schedules?: Schedule[];
   /** Newest first. Left out: unknown. */
   activity?: Activity[];
 }
@@ -55,4 +93,6 @@ export interface DashboardSource {
   startZone(zone: number, seconds: number): Promise<void>;
   stopZone(zone: number): Promise<void>;
   stopAll(): Promise<void>;
+  /** Replaces a schedule. It resolves once the server has it, which passes it on to the controller. */
+  saveSchedule(slot: number, plan: Plan): Promise<void>;
 }
