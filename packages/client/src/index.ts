@@ -6,7 +6,9 @@ export { createDemoSource, DEMO_MODES, type DemoMode } from "./dashboard/demoSou
 export { createApiSource } from "./dashboard/apiSource";
 export { GardenProvider, useGarden, useGardenSnapshot } from "./dashboard/GardenContext";
 export { useSnapshot } from "./dashboard/useSnapshot";
-export type { Activity, Controller, DashboardSnapshot, DashboardSource, NextRun, Plan, Schedule, WaterDay, Zone, ZoneState } from "./dashboard/source";
+export type {
+  Activity, Controller, DashboardSnapshot, DashboardSource, Location, LocationInput, NextRun, Plan, Schedule, WaterDay, Zone, ZoneState,
+} from "./dashboard/source";
 export {
   DEFAULT_DURATION_MINUTES, DURATIONS_MINUTES, useDashboard,
   type ZoneChange, type ZoneStatus, type ZoneView,
@@ -17,6 +19,10 @@ export { describeConnection, describeControllers, describeRun, describeWaterDays
 export { formatClock, formatControllerWhen, formatWhen, isElsewhere } from "./dashboard/when";
 export { describeDays, describePlan, findOverlap, isSetUp, totalSeconds, UNCONFIRMED_MS, WEEK, zoneName, type Overlap } from "./schedules/plan";
 export { maxMinutes, useScheduleForm, type FormStep, type ScheduleField } from "./schedules/useScheduleForm";
+export { findTimeZones, groupTimeZones, ownTimeZone, showTimeZone } from "./locations/timeZones";
+export { useLocationForm, type LocationField } from "./locations/useLocationForm";
+export { useMove } from "./locations/useMove";
+export { usePlaces, type Places } from "./locations/usePlaces";
 export { useZoneNames } from "./zones/useZoneNames";
 export type { ControllerFinder, ControllerLink, ControllerSettings, WifiNetwork } from "./setup/finder";
 export { useControllerSetup, type SetupField, type SetupStep } from "./setup/useControllerSetup";

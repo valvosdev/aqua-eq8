@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/error";
 import type { DashboardSnapshot, DashboardSource } from "../dashboard/source";
+import { ownTimeZone } from "../locations/timeZones";
+import { isLocationName } from "../locations/useLocationForm";
+import type { Places } from "../locations/usePlaces";
 import { useOneAtATime } from "../signUp/useOneAtATime";
 import type { ControllerFinder, ControllerLink, WifiNetwork } from "./finder";
 
@@ -11,25 +14,35 @@ const MAX_NAME = 40;
 /** What fits in the Wi-Fi standard, in bytes. */
 const MAX_WIFI_NAME = 32;
 
-/** `silent`: the controller is in the Wi-Fi, but the server hasn't heard from it. */
-export type SetupStep = "find" | "pin" | "wifi" | "waiting" | "silent" | "done";
-export type SetupField = "name" | "pin" | "wifiName" | "wifiPassword";
+/** `place`: how the controller is called and where it stands. `silent`: the controller is in the Wi-Fi, but the server hasn't heard from it. */
+export type SetupStep = "place" | "find" | "pin" | "wifi" | "waiting" | "silent" | "done";
+export type SetupField = "name" | "location" | "locationName" | "timeZone" | "pin" | "wifiName" | "wifiPassword";
 
-const EMPTY = { name: "", pin: "", wifiName: "", wifiPassword: "" };
+const EMPTY = { pin: "", wifiName: "", wifiPassword: "" };
 
 /**
  * Connects a controller to the Wi-Fi and to this account, step by step. `device` is what the dashboard knows about the
- * account's controller: null if there is none yet.
+ * account's controller: null if there is none yet. `defaults` are names to begin with.
  *
  * The Wi-Fi name and password exist only in this state. They must not go anywhere but to the controller.
  */
-export function useControllerSetup(source: DashboardSource, finder: ControllerFinder, device: DashboardSnapshot["device"], defaultName: string) {
-  const [step, setStep] = useState<SetupStep>("find");
+export function useControllerSetup(
+  source: DashboardSource, finder: ControllerFinder, device: DashboardSnapshot["device"], places: Places, defaults: { name: string; location: string },
+) {
+  const { locations, timeZones } = places;
+  const [step, setStep] = useState<SetupStep>(device?.location ? "find" : "place");
   /** Undefined: nobody has searched yet. */
   const [found, setFound] = useState<string[]>();
   const [controller, setController] = useState("");
   const [networks, setNetworks] = useState<WifiNetwork[]>([]);
-  const [values, setValues] = useState({ ...EMPTY, name: defaultName });
+  const [values, setValues] = useState(() => ({
+    ...EMPTY,
+    name: defaults.name,
+    /** An id. Empty: a new one with the next two values. */
+    location: device?.location?.id ?? locations[0]?.id ?? "",
+    locationName: defaults.location,
+    timeZone: ownTimeZone(timeZones),
+  }));
   const [problems, setProblems] = useState<Partial<Record<SetupField, string>>>({});
   const [failure, setFailure] = useState<unknown>();
   const { busy, run } = useOneAtATime();
@@ -105,6 +118,16 @@ export function useControllerSetup(source: DashboardSource, finder: ControllerFi
     },
     choose,
 
+    submitPlace() {
+      const isNewPlace = values.location === "";
+      const wrong: typeof problems = {};
+      if (device === null && (!values.name.trim() || Array.from(values.name.trim()).length > MAX_NAME)) wrong.name = "invalid_device_name";
+      if (isNewPlace && !isLocationName(values.locationName)) wrong.locationName = "invalid_location_name";
+      if (isNewPlace && !values.timeZone) wrong.timeZone = "invalid_time_zone";
+      setProblems(wrong);
+      if (Object.keys(wrong).length === 0) setStep("find");
+    },
+
     search: () =>
       attempt(async () => {
         setFound(undefined);
@@ -121,24 +144,25 @@ export function useControllerSetup(source: DashboardSource, finder: ControllerFi
       setFailure(undefined);
       setProblems({});
       setFound(undefined);
-      setValues((now) => ({ ...EMPTY, name: now.name }));
+      setValues((now) => ({ ...now, ...EMPTY }));
       setStep("find");
     },
 
     submitPin: () =>
       attempt(async () => {
-        const name = values.name.trim();
-        const wrong: typeof problems = {};
-        if (device === null && (!name || Array.from(name).length > MAX_NAME)) wrong.name = "invalid_device_name";
-        if (!values.pin.trim()) wrong.pin = "controller_pin_missing";
-        setProblems(wrong);
-        if (wrong.name || wrong.pin) return;
+        if (!values.pin.trim()) return setProblems({ pin: "controller_pin_missing" });
+        setProblems({});
         let opened: ControllerLink | undefined;
         try {
           opened = await finder.connect(controller, values.pin.trim());
-          // This proves the PIN. Only then does the server hear about a new controller.
+          // This proves the PIN. Only then does the server hear about a new location or controller.
           const received = await opened.networks();
-          await opened.configure(await source.prepareSetup(name, Intl.DateTimeFormat().resolvedOptions().timeZone));
+          let { location } = values;
+          if (!location) {
+            location = (await source.saveLocation({ name: values.locationName.trim(), address: "", timeZone: values.timeZone })).id;
+            setValues((now) => ({ ...now, location })); // so that another try doesn't add it twice
+          }
+          await opened.configure(await source.prepareSetup(values.name.trim(), location));
           if (gone.current) return opened.close();
           link.current = opened;
           setNetworks(strongest(received));
@@ -174,7 +198,7 @@ export function useControllerSetup(source: DashboardSource, finder: ControllerFi
           return setProblems({ [field]: code(error) });
         }
         hangUp();
-        setValues(EMPTY); // not needed any more, so not kept
+        setValues((now) => ({ ...now, ...EMPTY })); // not needed any more, so not kept
         setNetworks([]);
         setStep("waiting");
       }),

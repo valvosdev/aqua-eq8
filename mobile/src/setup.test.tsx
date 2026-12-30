@@ -40,6 +40,20 @@ async function open(mode: string) {
 test("adds a controller, with a wrong PIN and a wrong Wi-Fi password on the way", async () => {
   await open("No controller");
   await fireEvent.press(await screen.findByRole("button", { name: "Add a controller" }));
+  // The first location comes with the first controller. The time zone is the phone's.
+  expect((await screen.findByLabelText("Name of the controller", undefined, slow)).props.value).toBe("Garden");
+  await type("Name of the controller", "Home garden");
+  expect(screen.getByLabelText("Name of the location").props.value).toBe("Home");
+  await type("Name of the location", " ");
+  await press("Continue");
+  expect(screen.getByText("Enter a name, up to 40 characters.")).toBeTruthy();
+  await type("Name of the location", "Cottage");
+  await fireEvent.press(screen.getByRole("button", { name: /^Time zone: / }));
+  await type("Search time zones", "new york");
+  await press("America/New York");
+  expect(screen.queryByLabelText("Search time zones")).toBeNull();
+  expect(screen.getByRole("button", { name: "Time zone: America/New York" })).toBeTruthy();
+  await press("Continue");
   await fireEvent.press(await screen.findByRole("button", { name: "Search for controllers" }, slow));
   await fireEvent.press(await screen.findByRole("button", { name: "VALVOS_AQUA8_91C0" }, slow));
 
@@ -69,6 +83,7 @@ test("adds a controller, with a wrong PIN and a wrong Wi-Fi password on the way"
   await screen.findByText("Almost there", undefined, slow);
   await fireEvent.press(await screen.findByRole("button", { name: "Show my garden" }, slow));
   await waitFor(() => expect(screen.getByRole("header", { name: "Home garden" })).toBeTruthy(), slow);
+  expect(await screen.findByText("At Cottage", undefined, slow)).toBeTruthy();
 
   const all = JSON.stringify(left);
   expect(all).toContain("R1"); // the check below does see what is stored

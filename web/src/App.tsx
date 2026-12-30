@@ -13,6 +13,8 @@ import { ConfirmEmailScreen } from "./screens/ConfirmEmailScreen";
 import { DashboardScreen } from "./screens/DashboardScreen";
 import { ForgotPasswordRoutes, ForgotPasswordScreen, NewPasswordScreen, ResetCodeScreen } from "./screens/ForgotPasswordScreens";
 import { GardenScreen } from "./screens/GardenScreen";
+import { LocationScreen } from "./screens/LocationScreen";
+import { MoveScreen } from "./screens/MoveScreen";
 import { NotFoundScreen } from "./screens/NotFoundScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
 import { ScheduleFormScreen } from "./screens/ScheduleFormScreen";
@@ -79,6 +81,9 @@ function Routes({ config }: { config: AppConfig }) {
               { path: "/dashboard", element: <DashboardScreen /> },
               { path: "/garden", element: <GardenScreen /> },
               { path: "/garden/zones", element: <ZoneNamesScreen /> },
+              { path: "/garden/locations/new", element: <LocationScreen /> },
+              { path: "/garden/locations/:id", element: <LocationScreen /> },
+              { path: "/garden/move", element: <MoveScreen /> },
               { path: "/schedules", element: <SchedulesScreen /> },
               { path: "/schedules/:slot", element: <ScheduleFormScreen /> },
               { path: "/profile", element: <ProfileScreen /> },

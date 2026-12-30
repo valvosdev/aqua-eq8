@@ -1,8 +1,8 @@
 import { ApiError } from "../api/error";
-import { createLiveUpdates, toCommand, toDevice, toSchedule, type Command, type Device } from "../realtime/liveUpdates";
+import { createLiveUpdates, toCommand, toDevice, toLocation, toSchedule, type Command, type Device } from "../realtime/liveUpdates";
 import type { SessionManager } from "../session/manager";
 import { hasPlans, samePlan } from "../schedules/plan";
-import type { DashboardSnapshot, DashboardSource } from "./source";
+import type { DashboardSnapshot, DashboardSource, Location } from "./source";
 
 /** How often to ask for a command's result, in case live updates don't bring it. */
 const ASK_MS = 2_000;
@@ -32,7 +32,12 @@ export function createApiSource({ request, open }: Pick<SessionManager, "request
     const device = known[0];
     return {
       controllers: known.map((each) => ({ id: each.id, name: each.name, online: each.online, hasPlans: hasPlans(each) })),
-      device: device ? { id: device.id, name: device.name, online: device.online, lastSeenAt: device.lastSeenAt } : null,
+      device: device
+        ? {
+            id: device.id, name: device.name, online: device.online, lastSeenAt: device.lastSeenAt,
+            location: device.location, clockWaiting: device.clockWaiting,
+          }
+        : null,
       // The firmware says nothing when the master valve opens or closes. "Off" would be wrong while another zone runs.
       zones: device?.zones.map((zone) => (zone.isMaster ? { ...zone, state: "unknown" } : zone)) ?? [],
       activity: device ? device.activity : [],
@@ -142,6 +147,19 @@ export function createApiSource({ request, open }: Pick<SessionManager, "request
     throw new ApiError(reason === "broker_unavailable" ? reason : "device_no_answer");
   }
 
+  async function move(device: Device, locationId: string) {
+    await request("PUT", `/api/v1/devices/${device.id}/location`, { location_id: locationId });
+  }
+
+  /** Shows a location at once. Live updates then bring whether the controller has its time zone. */
+  function place(location: Location, isThere: (device: Device) => boolean) {
+    devices = devices?.map((each) => {
+      if (!isThere(each)) return each;
+      return { ...each, location, clockWaiting: each.clockWaiting || each.location?.timeZone !== location.timeZone };
+    });
+    publish();
+  }
+
   return {
     subscribe(onChange, onError) {
       const listener = { onChange, onError };
@@ -169,11 +187,11 @@ export function createApiSource({ request, open }: Pick<SessionManager, "request
       );
       publish();
     },
-    async prepareSetup(name, timeZone) {
+    async prepareSetup(name, locationId) {
       let device = devices?.[0];
       if (!device) {
         try {
-          device = toDevice(await request("POST", "/api/v1/devices", { name }));
+          device = toDevice(await request("POST", "/api/v1/devices", { name, location_id: locationId }));
         } catch (error) {
           // Added a moment ago, here or on another phone.
           if (!(error instanceof ApiError && error.code === "device_exists")) throw error;
@@ -187,7 +205,27 @@ export function createApiSource({ request, open }: Pick<SessionManager, "request
           publish();
         }
       }
-      return request("POST", `/api/v1/devices/${device.id}/setup`, { time_zone: timeZone });
+      if (!device.location) await move(device, locationId);
+      return request("POST", `/api/v1/devices/${device.id}/setup`);
+    },
+    async locations() {
+      return (await request<{ locations: unknown[] }>("GET", "/api/v1/locations")).locations.map(toLocation);
+    },
+    async timeZones() {
+      return (await request<{ time_zones: string[] }>("GET", "/api/v1/time-zones")).time_zones;
+    },
+    async saveLocation({ name, address, timeZone }, id) {
+      const body = { name, address, time_zone: timeZone };
+      const saved = toLocation(await (id ? request("PUT", `/api/v1/locations/${id}`, body) : request("POST", "/api/v1/locations", body)));
+      place(saved, ({ location }) => location?.id === saved.id);
+      return saved;
+    },
+    deleteLocation: (id) => request("DELETE", `/api/v1/locations/${id}`),
+    async moveController(to) {
+      const device = devices?.[0];
+      if (!device) throw new ApiError("device_not_found", 404);
+      await move(device, to.id);
+      place(to, ({ id }) => id === device.id);
     },
     async saveSchedule(slot, plan) {
       const device = devices?.[0];

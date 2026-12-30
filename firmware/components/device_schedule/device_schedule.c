@@ -11,6 +11,7 @@
 #include "nvs_flash.h"
 #include "cJSON.h"
 #include "device_schedule.h"
+#include "schedule_clock.h"
 
 static const char *TAG = "device_schedule";
 #define NVS_SCHED_NAMESPACE "sprink_sched"
@@ -146,11 +147,6 @@ static esp_err_t start_sequence_locked(uint8_t index)
     return ESP_OK;
 }
 
-static bool runs_on(const schedule_profile_t *p, int weekday)
-{
-    return p->days == 0 || (p->days & (1 << weekday));
-}
-
 // Starts what is due. It looks more often than once a minute, so that no minute is skipped, and handles each one once.
 static void time_trigger_watchdog_task(void *pvParameters)
 {
@@ -185,8 +181,8 @@ static void time_trigger_watchdog_task(void *pvParameters)
                 for (uint8_t i = 0; i < MAX_SCHEDULES; i++)
                 {
                     schedule_profile_t *p = &system_schedules.profiles[i];
-                    if (p->is_active && p->has_time_trigger && p->total_steps > 0 && runs_on(p, timeinfo.tm_wday) &&
-                        timeinfo.tm_hour == p->start_hour && timeinfo.tm_min == p->start_minute)
+                    if (p->is_active && p->has_time_trigger && p->total_steps > 0 &&
+                        schedule_clock_is_due(now, p->start_hour, p->start_minute, p->days))
                     {
                         ESP_LOGW(TAG, "Time trigger matched for profile %d! Dispatched asynchronously.", i);
                         start_sequence_locked(i);
@@ -213,6 +209,17 @@ esp_err_t device_schedule_init(zone_controller_handle_t zone_engine)
 
     xTaskCreate(time_trigger_watchdog_task, "sched_watch", 3072, NULL, 4, NULL);
     return ESP_OK;
+}
+
+void device_schedule_set_time_zone(const char *posix)
+{
+    // Under the lock, so that nobody reads the time zone or the local time meanwhile. There is none yet at start-up.
+    if (sched_mutex)
+        xSemaphoreTake(sched_mutex, portMAX_DELAY);
+    setenv("TZ", posix, 1);
+    tzset();
+    if (sched_mutex)
+        xSemaphoreGive(sched_mutex);
 }
 
 esp_err_t device_schedule_start_by_index(uint8_t index)
@@ -344,12 +351,12 @@ char *device_schedule_to_json(uint8_t index, const char *why)
         return NULL;
     xSemaphoreTake(sched_mutex, portMAX_DELAY);
     schedule_profile_t p = system_schedules.profiles[index];
-    xSemaphoreGive(sched_mutex);
-
     cJSON *root = cJSON_CreateObject();
     const char *zone = getenv("TZ");
     cJSON_AddStringToObject(root, "why", why);
-    cJSON_AddStringToObject(root, "tz", zone ? zone : "");
+    cJSON_AddStringToObject(root, "tz", zone ? zone : ""); // copied while nobody can change it
+    xSemaphoreGive(sched_mutex);
+
     cJSON_AddStringToObject(root, "name", p.name);
     cJSON_AddBoolToObject(root, "is_active", p.is_active);
     cJSON_AddBoolToObject(root, "has_time", p.has_time_trigger);

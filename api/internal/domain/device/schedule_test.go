@@ -31,8 +31,16 @@ func TestNext(t *testing.T) {
 		"on Fridays, from Tuesday":  {london, "2027-06-01T12:00:00Z", []Plan{{IsActive: true, StartMinute: at(6, 30), Days: friday, Steps: steps}}, "2027-06-04T05:30:00Z"},
 		"same weekday, in a week":   {london, "2027-06-04T12:00:00Z", []Plan{{IsActive: true, StartMinute: at(6, 30), Days: friday, Steps: steps}}, "2027-06-11T05:30:00Z"},
 		"the device's day, not UTC": {newYork, "2027-06-08T02:00:00Z", []Plan{{IsActive: true, StartMinute: at(23, 0), Days: monday, Steps: steps}}, "2027-06-08T03:00:00Z"},
-		// On 28 March 2027 the clock goes from 01:00 to 02:00, so 01:30 doesn't exist and the device skips it.
-		"swallowed by summer time": {london, "2027-03-27T12:00:00Z", []Plan{{IsActive: true, StartMinute: at(1, 30), Days: EveryDay, Steps: steps}}, "2027-03-29T00:30:00Z"},
+		// On 28 March 2027 the clock goes from 01:00 to 02:00, so 01:00 and 01:30 don't exist.
+		"left out, starts after the change": {london, "2027-03-27T12:00:00Z", []Plan{{IsActive: true, StartMinute: at(1, 30), Days: EveryDay, Steps: steps}}, "2027-03-28T01:00:00Z"},
+		"left out, the very first minute":   {london, "2027-03-27T12:00:00Z", []Plan{{IsActive: true, StartMinute: at(1, 0), Days: EveryDay, Steps: steps}}, "2027-03-28T01:00:00Z"},
+		"the first that isn't left out":     {london, "2027-03-27T12:00:00Z", []Plan{{IsActive: true, StartMinute: at(2, 0), Days: EveryDay, Steps: steps}}, "2027-03-28T01:00:00Z"},
+		"the day after":                     {london, "2027-03-28T01:00:00Z", []Plan{{IsActive: true, StartMinute: at(1, 30), Days: EveryDay, Steps: steps}}, "2027-03-29T00:30:00Z"},
+		// On 31 October 2027 it goes from 02:00 back to 01:00.
+		"twice, starts the first time": {london, "2027-10-30T12:00:00Z", []Plan{{IsActive: true, StartMinute: at(1, 30), Days: EveryDay, Steps: steps}}, "2027-10-31T00:30:00Z"},
+		"twice, not again":             {london, "2027-10-31T00:30:00Z", []Plan{{IsActive: true, StartMinute: at(1, 30), Days: EveryDay, Steps: steps}}, "2027-11-01T01:30:00Z"},
+		// In Cuba midnight itself is left out, on Sunday 14 March 2027. A Sunday it stays.
+		"midnight left out": {"CST5CDT,M3.2.0/0,M11.1.0/1", "2027-03-13T12:00:00Z", []Plan{{IsActive: true, StartMinute: at(0, 30), Days: 1 << time.Sunday, Steps: steps}}, "2027-03-14T05:00:00Z"},
 		"the earliest": {london, "2027-06-01T04:00:00Z", []Plan{
 			{IsActive: true, StartMinute: at(9, 0), Days: EveryDay, Steps: steps}, {IsActive: true, StartMinute: at(7, 0), Days: EveryDay, Steps: steps}}, "2027-06-01T06:00:00Z"},
 		"none that starts": {london, "2027-06-01T04:00:00Z", []Plan{

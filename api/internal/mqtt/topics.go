@@ -31,6 +31,8 @@ func zoneSetTopic(a device.Address, zone int) string {
 	return topic(a, fmt.Sprintf("zone/%d/set", zone))
 }
 
+func timeZoneSetTopic(a device.Address) string { return topic(a, "timezone/set") }
+
 func scheduleSetTopic(a device.Address, slot int) string {
 	return topic(a, fmt.Sprintf("schedule/%d/set", slot))
 }

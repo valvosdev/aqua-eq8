@@ -39,7 +39,8 @@ Out:
    names, schedules, master valve and history are as before.
 9. **Interrupted.** Given setup stops halfway, when I start again, then it continues with the same controller and doesn't add a second.
 10. **Bluetooth off or not allowed.** Then I am told which of the two, and what to do.
-11. **Time zone.** Then the controller uses the time zone of my phone at once, without a restart.
+11. **Time zone.** Then the controller uses the time zone of its [location](US-14-locations.md) at once, without a restart. The phone's is
+    suggested for a new location.
 12. **Not the owner.** Then an operator or viewer isn't offered this, and the API answers `not_allowed`.
 13. **Web.** Then the web app says that the phone app adds controllers, and shows the controller without a reload once it is there.
 
@@ -95,9 +96,9 @@ The settings go first: the controller connects to the broker as soon as it has W
 
 ## API
 
-`POST /devices` with `{"name":"Garden"}` answers `201` with the device, as in `GET /devices/{id}`. The server makes up its ids.
+`POST /devices` with `{"name":"Garden","location_id":"…"}` answers `201` with the device, as in `GET /devices/{id}`. The server makes up its ids.
 
-`POST /devices/{id}/setup` with `{"time_zone":"Europe/London"}` answers `200` with what the controller has to be told:
+`POST /devices/{id}/setup`, without a body, answers `200` with what the controller has to be told:
 
 ```json
 {
@@ -109,10 +110,11 @@ The settings go first: the controller connects to the broker as soon as it has W
 | Code | Status | When |
 | --- | --- | --- |
 | `invalid_device_name` | 400 | Empty, more than 40 characters, or control characters |
-| `invalid_time_zone` | 400 | Not a known name such as `Europe/London` |
 | `not_allowed` | 403 | Not the owner |
 | `device_not_found` | 404 | Unknown or not yours |
+| `location_not_found` | 404 | Unknown or not yours |
 | `device_exists` | 409 | The account has a controller |
+| `location_missing` | 409 | Setup of a controller without a location |
 | `setup_unavailable` | 503 | The server has no `AQUA_DEVICE_MQTT_URL` |
 
 ## Screens

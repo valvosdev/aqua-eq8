@@ -47,7 +47,7 @@ export function DashboardScreen() {
 }
 
 /** The next runs of the schedules. */
-function Upcoming({ runs, schedules }: { runs: NextRun[]; schedules?: Schedule[] }) {
+function Upcoming({ runs, schedules, location }: { runs: NextRun[]; schedules?: Schedule[]; location?: string }) {
   const { t } = useTranslation();
   return (
     <section className="card">
@@ -65,7 +65,7 @@ function Upcoming({ runs, schedules }: { runs: NextRun[]; schedules?: Schedule[]
           );
         })}
       </ul>
-      {runs.some(isElsewhere) && <p className="muted small">{t("dashboard.controllerTime")}</p>}
+      {runs.some(isElsewhere) && <p className="muted small">{location ? t("dashboard.locationTime", { location }) : t("dashboard.controllerTime")}</p>}
     </section>
   );
 }
@@ -134,7 +134,7 @@ function Garden({ source, demo }: { source: DashboardSource; demo: ReactNode }) 
           <p>{t("dashboard.offlineNote")}</p>
         </section>
       )}
-      {snapshot.nextRuns && <Upcoming runs={snapshot.nextRuns} schedules={snapshot.schedules} />}
+      {snapshot.nextRuns && <Upcoming runs={snapshot.nextRuns} schedules={snapshot.schedules} location={snapshot.device.location?.name} />}
       <div className={snapshot.activity ? "columns" : undefined}>
         <section aria-labelledby="zones">
           <h2 id="zones">{t("dashboard.zones")}</h2>

@@ -94,6 +94,10 @@ func scheduleReported(ctx context.Context, tx Store, d *device.Device, slot int,
 		if err := tx.SaveTimeZone(ctx, d.ID, r.TimeZone); err != nil {
 			return err
 		}
+		d.TimeZone = &r.TimeZone
+	}
+	if err := clockReported(ctx, tx, d, r.Connected, now); err != nil {
+		return err
 	}
 	for i := range d.Schedules {
 		s := &d.Schedules[i]
@@ -127,16 +131,7 @@ func dueSchedules(ctx context.Context, tx Store, d *device.Device, now time.Time
 			continue
 		}
 		s.Attempts++
-		next := now.Add(repeatSchedule)
-		switch {
-		case s.Attempts < sendAttempts:
-			s.SendAt = &next
-		case d.TimeZone != nil:
-			next = now.Add(retrySchedule)
-			s.SendAt = &next
-		default:
-			s.SendAt = nil
-		}
+		s.SendAt = nextTry(d, s.Attempts, now)
 		if err := tx.SaveSchedule(ctx, s); err != nil {
 			return nil, err
 		}

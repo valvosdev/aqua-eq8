@@ -22,6 +22,8 @@ type Store interface {
 	SaveOnline(ctx context.Context, deviceID uuid.UUID, online bool) error
 	SaveZone(ctx context.Context, z *device.Zone) error
 	SaveSchedule(ctx context.Context, s *device.Schedule) error
+	// SaveClockSend saves ClockSendAt and ClockAttempts.
+	SaveClockSend(ctx context.Context, d *device.Device) error
 	SaveTimeZone(ctx context.Context, deviceID uuid.UUID, zone string) error
 
 	// RunsSince are all runs of these devices that started since then.
@@ -40,7 +42,7 @@ type Store interface {
 	// OpenCommands are the pending and sent ones, oldest first.
 	OpenCommands(ctx context.Context, deviceID uuid.UUID) ([]device.Command, error)
 
-	// DevicesWithWork have a command without an answer in time, a zone to close or a schedule to send.
+	// DevicesWithWork have a command without an answer in time, a zone to close, or a schedule or time zone to send.
 	DevicesWithWork(ctx context.Context, now time.Time) ([]uuid.UUID, error)
 }
 
@@ -50,5 +52,7 @@ type Gateway interface {
 	SwitchZone(ctx context.Context, to device.Address, zone int, on bool) error
 	// SendSchedule replaces what the device has in this slot.
 	SendSchedule(ctx context.Context, to device.Address, slot int, p device.Plan) error
+	// SetTimeZone tells the device its time zone, as a POSIX string.
+	SetTimeZone(ctx context.Context, to device.Address, posix string) error
 	StopSchedules(ctx context.Context, to device.Address) error
 }

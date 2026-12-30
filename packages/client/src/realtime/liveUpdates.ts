@@ -1,5 +1,5 @@
 import { ApiError } from "../api/error";
-import type { Activity, NextRun, Schedule, WaterDay } from "../dashboard/source";
+import type { Activity, Location, NextRun, Schedule, WaterDay } from "../dashboard/source";
 import { createEventReader } from "./eventReader";
 
 export interface DeviceZone {
@@ -21,6 +21,10 @@ export interface Device {
   lastSeenAt: string | null;
   /** Whether it is connected. Null: its firmware doesn't report it. */
   online: boolean | null;
+  /** Null for a controller from before there were locations. */
+  location: Location | null;
+  /** It doesn't run by its location's clock yet. */
+  clockWaiting: boolean;
   zones: DeviceZone[];
   /** The last waterings, newest first. An older server doesn't send them. */
   activity?: Activity[];
@@ -197,6 +201,8 @@ export const toDevice = (d: any): Device => ({
   name: d.name,
   lastSeenAt: d.last_seen_at,
   online: d.online ?? null,
+  location: d.location ? toLocation(d.location) : null,
+  clockWaiting: d.clock === "waiting",
   zones: d.zones.map((z: any) => ({
     number: z.number, name: z.name, state: z.state, isMaster: z.is_master, endsAt: z.ends_at, maxSeconds: z.max_seconds,
   })),
@@ -207,6 +213,8 @@ export const toDevice = (d: any): Device => ({
   nextRuns: d.next_runs?.map(toNextRun),
   waterDays: d.water_days,
 });
+
+export const toLocation = (l: any): Location => ({ id: l.id, name: l.name, address: l.address, timeZone: l.time_zone });
 
 const toNextRun = (r: any): NextRun => ({
   slot: r.slot, scheduleName: r.name, startsAt: r.starts_at, utcOffsetSeconds: r.utc_offset_seconds,

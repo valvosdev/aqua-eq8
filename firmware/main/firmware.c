@@ -297,10 +297,7 @@ void factory_reset_wiping_sequence(void)
 static void apply_settings(const device_runtime_config_t *conf)
 {
     if (strlen(conf->timezone) > 0)
-    {
-        setenv("TZ", conf->timezone, 1);
-        tzset();
-    }
+        device_schedule_set_time_zone(conf->timezone);
     if (zone_controller_set_master(global_zone_engine, conf->master_ch) != ESP_OK)
         ESP_LOGE(APP_TAG, "No such master zone: %d", conf->master_ch);
     zone_controller_set_master_delay(global_zone_engine, conf->master_delay_sec);

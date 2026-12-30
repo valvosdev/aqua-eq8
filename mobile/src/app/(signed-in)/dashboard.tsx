@@ -58,7 +58,7 @@ function Demo({ mode, onMode }: { mode?: DemoMode; onMode: (mode?: DemoMode) => 
 }
 
 /** The next runs of the schedules. */
-function Upcoming({ runs, schedules }: { runs: NextRun[]; schedules?: Schedule[] }) {
+function Upcoming({ runs, schedules, location }: { runs: NextRun[]; schedules?: Schedule[]; location?: string }) {
   const { t } = useTranslation();
   return (
     <Card>
@@ -79,7 +79,7 @@ function Upcoming({ runs, schedules }: { runs: NextRun[]; schedules?: Schedule[]
       })}
       {runs.some(isElsewhere) && (
         <Text size="sm" color="textMuted">
-          {t("dashboard.controllerTime")}
+          {location ? t("dashboard.locationTime", { location }) : t("dashboard.controllerTime")}
         </Text>
       )}
     </Card>
@@ -131,7 +131,7 @@ function Garden({ source, demo }: { source: DashboardSource; demo: ReactNode }) 
                 <Text>{t("dashboard.offlineNote")}</Text>
               </Card>
             )}
-            {snapshot.nextRuns && <Upcoming runs={snapshot.nextRuns} schedules={snapshot.schedules} />}
+            {snapshot.nextRuns && <Upcoming runs={snapshot.nextRuns} schedules={snapshot.schedules} location={device.location?.name} />}
             <View style={styles.zones}>
               {zones.map((zone) => (
                 <ZoneTile

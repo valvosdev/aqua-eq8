@@ -44,6 +44,12 @@ type Device struct {
 	Schedules []Schedule
 	// TimeZone is a POSIX string. Nil until the device reports its schedules.
 	TimeZone *string
+	// LocationID is nil only for devices from before there were locations.
+	LocationID *uuid.UUID
+	Location   *Location
+	// ClockSendAt is when to send the location's time zone next.
+	ClockSendAt   *time.Time
+	ClockAttempts int
 	// NextRuns are the next starts of its schedules, soonest first. Nil: not known. Only the reads for users fill it.
 	NextRuns []Run `gorm:"-"`
 	// WaterDays says how much it watered on each of the last days, oldest first. Only the reads for users fill it.

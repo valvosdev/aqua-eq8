@@ -31,6 +31,7 @@ are given to it [during setup](../user-stories/US-12-add-controller.md#what-the-
 | --- | --- | --- |
 | `zone/{1-8}/set` | `1` or `ON` → on; `0` or `OFF` → off | Opens or closes the zone. Anything else, also an empty payload, is ignored |
 | `master/set` | `0` to `8` | Sets the master zone; `0` means none. Saved to flash. Anything else is ignored |
+| `timezone/set` | POSIX time zone, such as `GMT0BST,M3.5.0/1,M10.5.0` | Used at once and saved to flash. The answer is the `schedule` report of slot 0, with the new `tz`. Firmware before December 2026 ignores it |
 | `schedule/{0-3}/set` | JSON, below | Saves a schedule slot |
 | `schedule/{0-3}/start` | Ignored | Starts that slot; refused if one is running |
 | `schedule/{0-3}/stop` | Ignored | Closes **every** zone and ends the schedule, if that slot is the one running |
@@ -95,11 +96,13 @@ messages only to ordinary subscriptions.
 - **A zone closes by itself after 2 hours**, with a normal `zone_off`. Another "on" starts the 2 hours again.
 - **Events can be missing.** More than 32 waiting at once are dropped.
 - **The master delay doesn't persist.** Every master change, including the one applied at boot, saves 5 s again.
-- **A schedule can be skipped or run twice.** One that is due while another runs is skipped, and of two at the same minute only the
-  lowest slot runs. It runs twice if its start is in the hour that repeats when summer time ends.
+- **A schedule can be skipped.** One that is due while another runs is skipped, and of two at the same minute only the
+  lowest slot runs.
+- **When the clocks change**, a start in the skipped hour runs right after the change, and one in the repeated hour runs only the first time.
+  Firmware before December 2026 skips the first and runs the second twice.
 - **The status button starts slot 0.**
-- **Time zones** are POSIX strings such as `GMT0BST,M3.5.0/1,M10.5.0`, read at boot and after setup. The API computes the next
-  run from the string the device reports. Setup from the app sets it, converted from the phone's zone such as `Europe/London` with
+- **Time zones** are POSIX strings such as `GMT0BST,M3.5.0/1,M10.5.0`, read at boot, after setup and on `timezone/set`. The API computes the
+  next runs from the string the device reports. It converts the location's zone, such as `Europe/London`, with
   `api/internal/domain/device/timezones.txt`. Countries change their rules: run `go generate` there now and then.
 
 ## v1 additions

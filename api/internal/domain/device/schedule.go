@@ -80,14 +80,14 @@ func (d *Device) Next(now time.Time, limit int) []Run {
 		return nil
 	}
 	runs := []Run{}
-	local := now.In(location(*d.TimeZone))
+	local := now.In(Clock(*d.TimeZone))
 	for _, s := range d.Schedules {
 		if !s.IsActive || s.StartMinute == nil || len(s.Steps) == 0 {
 			continue
 		}
-		for day := range 9 { // a week and a day, and one more in case the clock change swallows a start
-			at := time.Date(local.Year(), local.Month(), local.Day()+day, *s.StartMinute/60, *s.StartMinute%60, 0, 0, local.Location())
-			if at.After(now) && s.Days&(1<<at.Weekday()) != 0 && at.Hour()*60+at.Minute() == *s.StartMinute {
+		for day := range 8 { // a week, and today again
+			noon := time.Date(local.Year(), local.Month(), local.Day()+day, 12, 0, 0, 0, local.Location())
+			if at := StartOn(noon, *s.StartMinute); at.After(now) && s.Days&(1<<noon.Weekday()) != 0 {
 				runs = append(runs, Run{Slot: s.Slot, Name: s.Name, StartsAt: at})
 			}
 		}
@@ -96,10 +96,30 @@ func (d *Device) Next(now time.Time, limit int) []Run {
 	return runs[:min(limit, len(runs))]
 }
 
-// location reads a POSIX time zone such as "GMT0BST,M3.5.0/1,M10.5.0", which is what the device has. Go only reads them
+// StartOn returns when a start at this minute of the day comes, by the clock of day. An hour that is left out when summer
+// time begins starts right after the change. In one that comes twice when it ends, the first time counts.
+func StartOn(day time.Time, minute int) time.Time {
+	clock := day.Location()
+	wall := time.Date(day.Year(), day.Month(), day.Day(), minute/60, minute%60, 0, 0, time.UTC)
+	offset := func(at time.Time) time.Duration {
+		_, seconds := at.In(clock).Zone()
+		return time.Duration(seconds) * time.Second
+	}
+	before, after := offset(wall.AddDate(0, 0, -1)), offset(wall.AddDate(0, 0, 1))
+	early, late := wall.Add(-max(before, after)).In(clock), wall.Add(-min(before, after)).In(clock)
+	for _, at := range []time.Time{early, late} {
+		if at.Day() == wall.Day() && at.Hour() == wall.Hour() && at.Minute() == wall.Minute() {
+			return at
+		}
+	}
+	_, change := early.ZoneBounds()
+	return change
+}
+
+// Clock reads a POSIX time zone such as "GMT0BST,M3.5.0/1,M10.5.0", which is what the device has. Go only reads them
 // at the end of a time zone file, so this makes a file with nothing else in it. Like the device, it takes UTC for
 // anything it can't read.
-func location(posix string) *time.Location {
+func Clock(posix string) *time.Location {
 	var file bytes.Buffer
 	header := func(types, letters uint32) {
 		file.WriteString("TZif2")

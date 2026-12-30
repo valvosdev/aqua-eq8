@@ -34,6 +34,7 @@ flowchart TD
 | `mailer` 🟢 | Sends codes and the "password changed" notice. One interface with Brevo, SMTP and console versions ([email](deployment.md#email)) | US-01 |
 | `watering` 🟢 | Reads devices and zones; validates, stores, sends and settles commands; closes zones on time; stores and syncs schedules | US-05, US-09 |
 | `pairing` 🟢 | Adds an account's controller, and says what the app must tell it during setup. `cmd/device` still adds one by hand | US-12 |
+| `locations` 🟢 | Places with a time zone, and which controller is where | US-14 |
 | `device` 🟣 | Settings | Later |
 | `realtime` 🟢 | Changes through Redis to the open streams | US-06 |
 
@@ -55,6 +56,9 @@ Base path `/api/v1`. JSON in `snake_case`, times in UTC (RFC 3339), ids are UUID
 | `POST /auth/password/reset` | Reset token | US-03 |
 | `GET /devices`, `GET /devices/{id}` | Member | US-05 |
 | `POST /devices`, `POST /devices/{id}/setup` | Owner | US-12 |
+| `GET /locations`, `GET /time-zones` | Member | US-14 |
+| `POST /locations`, `PUT /locations/{id}`, `DELETE /locations/{id}` | Owner | US-14 |
+| `PUT /devices/{id}/location` | Owner | US-14 |
 | `POST /devices/{id}/zones/{n}/commands` | Owner, operator | US-05 |
 | `POST /devices/{id}/stop` | Owner, operator | US-05 |
 | `PATCH /devices/{id}/zones` | Owner, operator | US-11 |
@@ -91,7 +95,8 @@ erDiagram
 | `accounts` | `name`, `timezone` |
 | `account_members` | `account_id`, `user_id`, `role` (`OWNER`, `OPERATOR`, `VIEWER`); unique per pair |
 | `refresh_tokens` | `user_id`, `family_id`, `token_hash`, `expires_at`, `used_at`, `revoked_at` |
-| `devices` | `account_id`, `mqtt_tenant_id`, `mqtt_device_id`, `name`, `master_delay_seconds`, `last_seen_at`, `time_zone` (POSIX, as reported), `online` (null if the firmware doesn't report it); 🟣 `firmware`, `config_version` |
+| `devices` | `account_id`, `mqtt_tenant_id`, `mqtt_device_id`, `name`, `master_delay_seconds`, `last_seen_at`, `time_zone` (POSIX, as reported), `online` (null if the firmware doesn't report it), `location_id` (null: from before locations), `clock_send_at`, `clock_attempts`; 🟣 `firmware`, `config_version` |
+| `locations` | `account_id`, `name`, `address`, `time_zone` (a name such as `Europe/London`) |
 | `zones` | `device_id`, `number` (1–8), `name`, `state`, `reported_at`, `is_master`, `max_seconds`, `ends_at`, `close_at` |
 | `schedules` | `device_id`, `slot` (1–4), `name`, `is_active`, `start_minute`, `days` (bits, lowest is Sunday), `pause_seconds`, `steps` (JSON), `saved_at`, `waiting_since`, `send_at`, `attempts`; always four per device |
 | `commands` | `device_id`, `user_id`, `kind`, `zone_number`, `seconds`, `status`, `reason`, `idempotency_key`, `expires_at`, `settled_at` |
@@ -142,6 +147,8 @@ The database holds what the user wants, the controller runs what it has. The sam
 - A device reports all four slots when it connects. What differs is sent at once, so the user's version always wins.
 - Nothing is sent just because the rows exist. The first report makes the API send every slot that isn't confirmed yet, which clears old
   schedules.
+
+The location's time zone is sent in the same way, on `timezone/set`, whenever the device reports another one or the location changes.
 
 The next runs are computed here, from the time zone the device reports, and only once all four slots are confirmed.
 

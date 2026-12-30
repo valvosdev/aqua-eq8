@@ -32,6 +32,7 @@ static zone_controller_handle_t s_attached_zones = NULL;
 // Runtime calculated matching topics
 static char *s_topic_zone_set = NULL;
 static char *s_topic_master_set = NULL;
+static char *s_topic_timezone_set = NULL;
 static char *s_topic_state = NULL;
 static char *s_topic_status = NULL;
 
@@ -173,6 +174,31 @@ static void dispatch_incoming_message(const char *topic, int topic_len, const ch
         }
     }
     // --------------------------------------------------------------------
+    // Time zone (".../timezone/set"): a POSIX string, such as "GMT0BST,M3.5.0/1,M10.5.0"
+    // --------------------------------------------------------------------
+    else if (s_topic_timezone_set && strcmp(topic_buf, s_topic_timezone_set) == 0)
+    {
+        if (payload_len < 1 || payload_len >= (int)sizeof(conf.timezone) || memchr(payload, '\0', payload_len))
+        {
+            ESP_LOGE(TAG, "Ignored: a time zone has 1 to %d characters.", (int)sizeof(conf.timezone) - 1);
+        }
+        else
+        {
+            char zone[sizeof(conf.timezone)] = {0};
+            memcpy(zone, payload, payload_len);
+            // It may come more than once. The flash is only written for something new.
+            if (strcmp(zone, conf.timezone) != 0)
+            {
+                memcpy(conf.timezone, zone, sizeof(zone));
+                if (device_config_save_to_nvs(&conf) != ESP_OK)
+                    ESP_LOGE(TAG, "Time zone not saved: it is lost at the next start.");
+            }
+            device_schedule_set_time_zone(zone);
+            ESP_LOGI(TAG, "Time zone: %s", zone);
+        }
+        report_schedule(0, "set"); // a schedule's report also names the time zone
+    }
+    // --------------------------------------------------------------------
     // PATH 3: Scheduling Engine Array Sub-Routing (".../schedule/<index>/<action>")
     // --------------------------------------------------------------------
     else if (strncmp(topic_buf, sched_prefix, strlen(sched_prefix)) == 0)
@@ -232,6 +258,8 @@ static void on_mqtt_event(void *handler_args, esp_event_base_t base, int32_t eve
         {
             esp_mqtt_client_subscribe(client, s_topic_zone_set, 1);
             esp_mqtt_client_subscribe(client, s_topic_master_set, 1);
+            if (s_topic_timezone_set)
+                esp_mqtt_client_subscribe(client, s_topic_timezone_set, 1);
 
             device_runtime_config_t conf;
             if (device_config_load_from_nvs(&conf) == ESP_OK)
@@ -281,6 +309,8 @@ static void remove_client(void)
     s_topic_zone_set = NULL;
     free(s_topic_master_set);
     s_topic_master_set = NULL;
+    free(s_topic_timezone_set);
+    s_topic_timezone_set = NULL;
     free(s_topic_state);
     s_topic_state = NULL;
     free(s_topic_status);
@@ -297,6 +327,8 @@ esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controll
     // Allocate dynamic topics matching loaded profile values
     asprintf(&s_topic_zone_set, "tenant/%s/device/%s/zone/+/set", config->tenant_id, config->device_id);
     asprintf(&s_topic_master_set, "tenant/%s/device/%s/master/set", config->tenant_id, config->device_id);
+    if (asprintf(&s_topic_timezone_set, "tenant/%s/device/%s/timezone/set", config->tenant_id, config->device_id) < 0)
+        s_topic_timezone_set = NULL;
     asprintf(&s_topic_state, "tenant/%s/device/%s/state", config->tenant_id, config->device_id);
     if (asprintf(&s_topic_status, "tenant/%s/device/%s/status", config->tenant_id, config->device_id) < 0)
         s_topic_status = NULL;
@@ -344,6 +376,7 @@ esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controll
     if (!s_mqtt_client) {
         free(s_topic_zone_set); s_topic_zone_set = NULL;
         free(s_topic_master_set); s_topic_master_set = NULL;
+        free(s_topic_timezone_set); s_topic_timezone_set = NULL;
         free(s_topic_state); s_topic_state = NULL;
         free(s_topic_status); s_topic_status = NULL;
         return ESP_ERR_NO_MEM;

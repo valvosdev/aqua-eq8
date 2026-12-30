@@ -25,6 +25,7 @@ type world struct {
 	*watering.ServiceImpl
 	t      *testing.T
 	store  *postgres.WateringStore
+	places *postgres.LocationStore
 	who    watering.Caller
 	device *device.Device
 
@@ -42,7 +43,7 @@ type world struct {
 func newWorld(t *testing.T, master int) *world {
 	t.Parallel()
 	db := dbtest.Open(t)
-	w := &world{t: t, store: postgres.NewWateringStore(db), now: time.Now().Truncate(time.Second)}
+	w := &world{t: t, store: postgres.NewWateringStore(db), places: postgres.NewLocationStore(db), now: time.Now().Truncate(time.Second)}
 	w.who.UserID, w.who.AccountID = dbtest.AddOwner(t, db)
 	w.who.Roles = []string{"OWNER"}
 	var err error
@@ -63,6 +64,10 @@ func (w *world) restarted() *watering.ServiceImpl {
 		defer w.mu.Unlock()
 		return w.now
 	})
+}
+
+func (w *world) SetTimeZone(_ context.Context, _ device.Address, posix string) error {
+	return w.record("clock %s", posix)
 }
 
 func (w *world) record(format string, args ...any) error {

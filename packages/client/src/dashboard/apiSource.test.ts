@@ -3,8 +3,9 @@ import { ApiError, createApiSource, type DashboardSnapshot } from "..";
 
 const zone = (number: number, state = "off", ends_at: string | null = null) =>
   ({ number, name: `Zone ${number}`, state, is_master: number === 1, ends_at, max_seconds: 3600 });
+const home = { id: "l1", name: "Home", address: "", time_zone: "Europe/London" };
 const garden = (state = "off", ends_at: string | null = null) =>
-  ({ id: "d", name: "Garden", last_seen_at: "2027-04-02T06:00:00Z", zones: [zone(1), zone(2, state, ends_at)] });
+  ({ id: "d", name: "Garden", last_seen_at: "2027-04-02T06:00:00Z", location: home, clock: "saved", zones: [zone(1), zone(2, state, ends_at)] });
 const command = (status: string, reason: string | null = null, kind = "on") =>
   ({ id: "c", device_id: "d", kind, zone_number: 2, seconds: 600, status, reason, created_at: "t1", settled_at: null });
 
@@ -204,18 +205,18 @@ test("connected only while someone listens, and old until the next connection st
 test("setting up: adds a controller only if there is none, and hands on what the server says", async () => {
   const settings = { tenant_id: "T", device_id: "7", mqtt_url: "mqtts://b", timezone: "UTC0", master_ch: 0, master_delay: 5 };
   const SETUP = "POST /api/v1/devices/d/setup";
-  const setup = ["POST", "/api/v1/devices/d/setup", { time_zone: "UTC" }];
+  const setup = ["POST", "/api/v1/devices/d/setup"];
 
   const { source, server, send, now } = await connected();
   server.answers = { [SETUP]: settings };
-  expect(await source.prepareSetup("Garden", "UTC")).toEqual(settings);
+  expect(await source.prepareSetup("Garden", "l1")).toEqual(settings);
   expect(server.calls).toEqual([setup]);
 
   await send("snapshot", { devices: [] });
   server.calls.length = 0;
   server.answers = { [SETUP]: settings, "POST /api/v1/devices": { ...garden(), last_seen_at: null } };
-  await source.prepareSetup("Garden", "UTC");
-  expect(server.calls).toEqual([["POST", "/api/v1/devices", { name: "Garden" }], setup]);
+  await source.prepareSetup("Garden", "l1");
+  expect(server.calls).toEqual([["POST", "/api/v1/devices", { name: "Garden", location_id: "l1" }], setup]);
   expect(now().device).toMatchObject({ id: "d", lastSeenAt: null });
 
   // Another phone was faster.
@@ -223,10 +224,39 @@ test("setting up: adds a controller only if there is none, and hands on what the
   server.answers = {
     [SETUP]: settings, "POST /api/v1/devices": new ApiError("device_exists", 409), "GET /api/v1/devices": { devices: [garden()] },
   };
-  expect(await source.prepareSetup("Garden", "UTC")).toEqual(settings);
+  expect(await source.prepareSetup("Garden", "l1")).toEqual(settings);
 
   await send("snapshot", { devices: [] });
   server.answers = { "POST /api/v1/devices": new ApiError("setup_unavailable", 503) };
-  await expect(source.prepareSetup("Garden", "UTC")).rejects.toMatchObject({ code: "setup_unavailable" });
+  await expect(source.prepareSetup("Garden", "l1")).rejects.toMatchObject({ code: "setup_unavailable" });
   expect(now().device).toBeNull();
+});
+
+test("a controller from before locations gets one before it is set up", async () => {
+  const { source, server, send } = await connected();
+  await send("snapshot", { devices: [{ ...garden(), location: null }] });
+  server.calls.length = 0;
+  await source.prepareSetup("Garden", "l1");
+  expect(server.calls).toEqual([["PUT", "/api/v1/devices/d/location", { location_id: "l1" }], ["POST", "/api/v1/devices/d/setup"]]);
+});
+
+test("locations are saved on the server, and the controller shows the change at once", async () => {
+  const { source, server, now } = await connected();
+  const input = { name: "Cottage", address: "", timeZone: "Europe/London" };
+  const body = { name: "Cottage", address: "", time_zone: "Europe/London" };
+  server.calls.length = 0;
+  server.answers = { "PUT /api/v1/locations/l1": { id: "l1", ...body } };
+  expect(await source.saveLocation(input, "l1")).toEqual({ id: "l1", ...input });
+  expect(server.calls).toEqual([["PUT", "/api/v1/locations/l1", body]]);
+  // Another name isn't something the controller has to hear about.
+  expect(now().device).toMatchObject({ location: { name: "Cottage" }, clockWaiting: false });
+
+  await source.moveController({ id: "l2", name: "Cabin", address: "", timeZone: "America/New_York" });
+  expect(server.calls.at(-1)).toEqual(["PUT", "/api/v1/devices/d/location", { location_id: "l2" }]);
+  expect(now().device).toMatchObject({ location: { name: "Cabin" }, clockWaiting: true });
+
+  // Nothing changes on screen when the server refuses.
+  server.answers = { "PUT /api/v1/devices/d/location": new ApiError("location_not_found", 404) };
+  await expect(source.moveController({ id: "l3", ...input })).rejects.toMatchObject({ code: "location_not_found" });
+  expect(now().device?.location?.name).toBe("Cabin");
 });

@@ -71,6 +71,18 @@ export interface WaterDay {
   seconds: number;
 }
 
+/** Where controllers stand. They run by its clock. */
+export interface Location {
+  id: string;
+  name: string;
+  /** Only for people to read. It can be empty. */
+  address: string;
+  /** Such as "Europe/London". */
+  timeZone: string;
+}
+
+export type LocationInput = Omit<Location, "id">;
+
 /** One of the account's controllers, as the bar at the top needs it. */
 export interface Controller {
   id: string;
@@ -91,6 +103,10 @@ export interface DashboardSnapshot {
     online: boolean | null;
     /** Null: it never reported anything. */
     lastSeenAt: string | null;
+    /** Null only for a controller from before there were locations. */
+    location: Location | null;
+    /** It doesn't run by its location's clock yet. */
+    clockWaiting: boolean;
   } | null;
   /** False: changes don't arrive at the moment, so this may be old. */
   live: boolean;
@@ -122,9 +138,17 @@ export interface DashboardSource {
   saveSchedule(slot: number, plan: Plan): Promise<void>;
   /**
    * What a controller has to be told so that it becomes the one in this account. An account without one gets it now, with
-   * this name. `timeZone` is a name such as "Europe/London".
+   * this name and at this location. One without a location gets it too.
    */
-  prepareSetup(name: string, timeZone: string): Promise<ControllerSettings>;
+  prepareSetup(name: string, locationId: string): Promise<ControllerSettings>;
+  locations(): Promise<Location[]>;
+  /** Names to choose from, in alphabetical order. */
+  timeZones(): Promise<string[]>;
+  /** Changes the one with this id, or adds a new one. Controllers there get a new time zone as soon as they can be reached. */
+  saveLocation(input: LocationInput, id?: string): Promise<Location>;
+  /** Refused with `location_in_use` while a controller is there. */
+  deleteLocation(id: string): Promise<void>;
+  moveController(to: Location): Promise<void>;
   /** The demo brings its own pretend controllers. */
   finder?: ControllerFinder;
 }

@@ -209,6 +209,7 @@ func (s *ServiceImpl) tidyDevice(ctx context.Context, id uuid.UUID) error {
 	var d *device.Device
 	var closing []int
 	var schedules []device.Schedule
+	var clock string
 	err := s.inTx(ctx, func(tx Store) (err error) {
 		if d, err = tx.LockDevice(ctx, id); err != nil {
 			return err
@@ -249,6 +250,9 @@ func (s *ServiceImpl) tidyDevice(ctx context.Context, id uuid.UUID) error {
 				closing = append(closing, z.Number)
 			}
 		}
+		if clock, err = dueClock(ctx, tx, d, now); err != nil {
+			return err
+		}
 		schedules, err = dueSchedules(ctx, tx, d, now)
 		return err
 	})
@@ -263,7 +267,13 @@ func (s *ServiceImpl) tidyDevice(ctx context.Context, id uuid.UUID) error {
 		}
 		s.logger.InfoContext(ctx, "closing a zone", "device", id, "zone", zone)
 	}
-	for _, x := range schedules { // after closing, which matters more
+	if clock != "" { // after closing, which matters more
+		if err := s.gateway.SetTimeZone(ctx, d.Address(), clock); err != nil {
+			return err
+		}
+		s.logger.InfoContext(ctx, "time zone sent", "device", id, "attempt", d.ClockAttempts)
+	}
+	for _, x := range schedules {
 		if err := s.gateway.SendSchedule(ctx, d.Address(), x.Slot, x.Plan); err != nil {
 			return err
 		}

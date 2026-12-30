@@ -101,7 +101,8 @@ device and marks it saved when the device confirms. On every connection the devi
 differs. Details: [Backend](backend.md#schedules).
 
 The firmware has 4 slots. Each has up to 8 steps, a pause between steps, and one start time on
-chosen weekdays, by the clock and time zone of the device.
+chosen weekdays, by the device's own clock in the time zone of its [location](../user-stories/US-14-locations.md). Moments are stored in UTC, schedules as
+wall time, because a schedule for 01:00 stays at 01:00 when the clocks change.
 
 ## Environments
 

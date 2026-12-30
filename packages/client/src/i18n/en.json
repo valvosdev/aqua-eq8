@@ -101,7 +101,7 @@
     "schedule_minutes_invalid_other": "Enter whole minutes, from 1 to {{count}}.",
     "invalid_zone_name": "Use at most 40 characters.",
     "invalid_device_name": "Enter a name, up to 40 characters.",
-    "invalid_time_zone": "The server doesn't know your phone's time zone. Check it in the phone's settings.",
+    "invalid_time_zone": "Choose a time zone.",
     "device_exists": "Your account has a controller already.",
     "setup_unavailable": "This server isn't ready for new controllers yet. Whoever runs it has to finish its settings.",
     "setup_needs_app": "This version of the app can't use Bluetooth. Install the full app to set up a controller.",
@@ -117,7 +117,12 @@
     "wifi_password_wrong": "The controller couldn't sign in to the Wi-Fi. Check the password.",
     "wifi_not_found": "The controller can't find this Wi-Fi. It needs a 2.4 GHz network.",
     "wifi_failed": "The controller couldn't join the Wi-Fi. Check the details and try again.",
-    "setup_failed": "The controller didn't accept that. Switch it off and on, then search again."
+    "setup_failed": "The controller didn't accept that. Switch it off and on, then search again.",
+    "invalid_location_name": "Enter a name, up to 40 characters.",
+    "invalid_address": "Use at most 200 characters.",
+    "location_not_found": "This location is no longer in your account.",
+    "location_in_use": "There is a controller at this location. Move it to another one first.",
+    "location_missing": "Say first where the controller is. You can do that under Garden."
   },
   "signIn": {
     "title": "Log in",
@@ -170,7 +175,46 @@
   "garden": {
     "title": "Garden",
     "zones_one": "{{count}} zone",
-    "zones_other": "{{count}} zones"
+    "zones_other": "{{count}} zones",
+    "at": "At {{location}}",
+    "noLocation": "Its location isn't set, so it keeps the time zone it has.",
+    "setLocation": "Set location",
+    "move": "Move to another location",
+    "clockWaiting": "The controller doesn't have this location's time zone yet. It gets it as soon as it can be reached. Until then, schedules run by its old clock."
+  },
+  "locations": {
+    "title": "Locations",
+    "intro": "Schedules run by the clock of the place where the controller is.",
+    "none": "No locations yet",
+    "add": "Add a location",
+    "change": "Change",
+    "changeNamed": "Change {{name}}",
+    "newTitle": "New location",
+    "editTitle": "Location",
+    "loading": "Loading your locations…",
+    "failedTitle": "Can't load your locations",
+    "name": "Name",
+    "nameHint": "For example: Home",
+    "defaultName": "Home",
+    "address": "Address (optional)",
+    "timeZone": "Time zone",
+    "timeZoneSearch": "Search time zones",
+    "timeZoneHint": "Type the nearest big city, such as London",
+    "timeZoneChoose": "Choose a time zone",
+    "timeZoneClose": "Close",
+    "timeZoneNone": "No match. Try the nearest big city.",
+    "save": "Save location",
+    "busy": "Saving…",
+    "delete": "Delete location",
+    "deleting": "Deleting…",
+    "deleteQuestion": "Delete “{{name}}”?",
+    "deleteBody": "Its name, address and time zone are deleted.",
+    "keep": "Keep it",
+    "moveTitle": "Move controller",
+    "moveIntro": "Where is “{{name}}” now? Its schedules then start at the same times by the clock there.",
+    "isHere": "Now here",
+    "choose": "Choose",
+    "chooseNamed": "Choose {{name}}"
   },
   "account": {
     "title": "Profile",
@@ -206,9 +250,10 @@
     "staleNote": "You can start zones again once the connection is back. You can still try to stop them.",
     "lastReport": "Last report from the controller: {{when}}",
     "noReport": "The controller hasn't reported anything yet.",
-    "controllerTime": "Controller's time",
     "emptyBodyWeb": "Add your Aqua:eq8 controller with the phone app, which connects to it over Bluetooth. Its zones then appear here.",
-    "emptyBodyMember": "The owner of this garden can add a controller. Its zones then appear here."
+    "emptyBodyMember": "The owner of this garden can add a controller. Its zones then appear here.",
+    "locationTime": "Times are local to {{location}}",
+    "controllerTime": "Controller's time"
   },
   "zone": {
     "number": "Zone {{number}}",
@@ -272,7 +317,12 @@
     "doneTitle": "Your controller is connected",
     "done": "Its zones are ready.",
     "show": "Show my garden",
-    "againIntro": "For a new Wi-Fi, or after a reset. Zone names and schedules stay."
+    "againIntro": "For a new Wi-Fi, or after a reset. Zone names and schedules stay.",
+    "placeIntro": "First, where will the controller be? Schedules run by the clock there.",
+    "where": "Where is it?",
+    "newLocation": "Another location",
+    "locationName": "Name of the location",
+    "next": "Continue"
   },
   "schedules": {
     "title": "Schedules",
@@ -300,7 +350,8 @@
     "skipped": "Will be skipped on some days: “{{name}}” is still running at {{time}}.",
     "unavailable": "Schedules aren't available: this server is older than the app.",
     "viewer": "You can look at the schedules, but not change them.",
-    "isOff": "Switched off"
+    "isOff": "Switched off",
+    "timeZone": "Times are local to {{location}} ({{timeZone}})."
   },
   "scheduleForm": {
     "name": "Name",

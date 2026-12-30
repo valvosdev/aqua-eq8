@@ -27,16 +27,19 @@ import (
 
 type pairs struct{}
 
-func (pairs) Add(_ context.Context, who watering.Caller, name string) (*device.Device, error) {
+func (pairs) Add(_ context.Context, who watering.Caller, name string, location uuid.UUID) (*device.Device, error) {
 	if name != "Garden" {
 		return nil, pairing.ErrInvalidName
+	}
+	if location == uuid.Nil {
+		return nil, pairing.ErrNoLocation
 	}
 	return device.New(who.AccountID, device.Address{Tenant: "secret-tenant", Device: "1"}, name, 0, 5)
 }
 
-func (pairs) Setup(_ context.Context, _ watering.Caller, _ uuid.UUID, zone string) (*pairing.Settings, error) {
-	if zone != "UTC" {
-		return nil, pairing.ErrInvalidTimeZone
+func (pairs) Setup(_ context.Context, _ watering.Caller, id uuid.UUID) (*pairing.Settings, error) {
+	if id == uuid.Max {
+		return nil, pairing.ErrNoLocation
 	}
 	return &pairing.Settings{Address: device.Address{Tenant: "T", Device: "7"}, BrokerURL: "mqtts://b", TimeZone: "UTC0", Master: 2, MasterDelaySeconds: 9}, nil
 }
@@ -63,13 +66,15 @@ func TestPairingEndpoints(t *testing.T) {
 		status             int
 		want               string
 	}{
-		{"/devices", `{"name":"Garden"}`, access, 201, `"name":"Garden"`},
+		{"/devices", `{"name":"Garden","location_id":"` + uuid.NewString() + `"}`, access, 201, `"name":"Garden"`},
+		{"/devices", `{"name":"Garden"}`, access, 409, "location_missing"},
+		{"/devices", `{"name":"Garden","location_id":"x"}`, access, 400, ""},
 		{"/devices", `{}`, access, 400, "invalid_device_name"},
 		{"/devices", `{"name":"Garden"}`, "", 401, ""},
-		{path, `{"time_zone":"UTC"}`, access, 200, ""},
-		{path, `{}`, access, 400, "invalid_time_zone"},
-		{path, `{"time_zone":"UTC"}`, "", 401, ""},
-		{"/devices/1/setup", `{"time_zone":"UTC"}`, access, 404, "device_not_found"},
+		{path, "", access, 200, ""},
+		{"/devices/" + uuid.Max.String() + "/setup", "", access, 409, "location_missing"},
+		{path, "", "", 401, ""},
+		{"/devices/1/setup", "", access, 404, "device_not_found"},
 	} {
 		req := httptest.NewRequest(nhttp.MethodPost, "/api/v1"+tc.path, strings.NewReader(tc.body))
 		req.Header.Set("Content-Type", "application/json")

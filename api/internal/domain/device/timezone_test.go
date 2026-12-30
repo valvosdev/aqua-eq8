@@ -1,6 +1,7 @@
 package device
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -20,12 +21,17 @@ func TestPosixTimeZone(t *testing.T) {
 			t.Errorf("%q: %q, %v", name, got, ok)
 		}
 	}
+	names := TimeZones()
+	if len(names) < 350 || !slices.IsSorted(names) || !slices.Contains(names, "Europe/London") || !slices.Contains(names, "UTC") ||
+		slices.Contains(names, "GB") || slices.Contains(names, "Etc/GMT+5") {
+		t.Errorf("to choose from: %v", names)
+	}
 	if len(posixByName()) < 400 {
 		t.Errorf("only %d time zones", len(posixByName()))
 	}
 	for name, posix := range posixByName() {
-		// UTC is also what location takes for a string it can't read.
-		if location(posix) == time.UTC || len(posix) > 63 || strings.ContainsAny(posix, " \"\\") {
+		// UTC is also what Clock takes for a string it can't read.
+		if Clock(posix) == time.UTC || len(posix) > 63 || strings.ContainsAny(posix, " \"\\") {
 			t.Errorf("%s: %q", name, posix)
 		}
 	}

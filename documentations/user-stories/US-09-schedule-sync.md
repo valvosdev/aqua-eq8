@@ -17,7 +17,7 @@ Out:
 
 - Screens: [US-10](US-10-schedule-screens.md).
 - Starting a schedule from the app, skipping one run, and weather.
-- Changing the time zone: it is set when the controller is set up.
+- Changing the time zone: see [US-14](US-14-locations.md).
 
 ## Acceptance criteria
 
@@ -82,7 +82,8 @@ The controller times each step itself and closes any zone after 2 hours. "Stop a
 
 - A schedule that is due while another one runs is skipped. Of two at the same minute, only the lowest slot runs.
 - The status button on the controller starts slot 1. With that slot empty it waters nothing.
-- In the hour that repeats when summer time ends, a schedule runs twice. In the hour that is skipped in spring, it doesn't run.
+- With firmware from before [US-14](US-14-locations.md), a schedule in the hour that repeats when summer time ends runs twice, and one in the
+  hour that is skipped in spring doesn't run.
 
 ## Tasks
 

@@ -45,7 +45,7 @@ type WaterDay struct {
 func (d *Device) WaterPerDay(runs []ZoneRun, now time.Time) []WaterDay {
 	clock := time.UTC
 	if d.TimeZone != nil {
-		clock = location(*d.TimeZone)
+		clock = Clock(*d.TimeZone)
 	}
 	local := now.In(clock)
 	days, at := make([]WaterDay, WaterDayCount), map[string]int{}

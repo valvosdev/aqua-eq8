@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/valvosdev/aqua-eq8/api/internal/domain/device"
 	"github.com/valvosdev/aqua-eq8/api/internal/mqtt"
 )
 
@@ -32,7 +33,7 @@ type Options struct {
 	MasterDelay time.Duration
 }
 
-// schedule is a slot. The device's clock runs in UTC.
+// schedule is a slot.
 type schedule struct {
 	Name     string `json:"name"`
 	IsActive bool   `json:"is_active"`
@@ -67,6 +68,7 @@ type Device struct {
 	timer   [zones + 1]*time.Timer // opening after the master delay, or closing after maxRun
 	deaf    bool
 	slots   [slots]schedule
+	clock   string // a POSIX time zone, empty for UTC
 	running int    // the schedule slot, or -1
 	steps   []step // what is left of it, the current one first
 	pause   time.Duration
@@ -94,7 +96,7 @@ func Start(ctx context.Context, broker mqtt.Options, o Options, logger *slog.Log
 			d.reportSchedule(i, "connect")
 		}
 	}
-	client, err := mqtt.Connect(ctx, broker, logger, []string{d.prefix + "zone/+/set", d.prefix + "master/set", d.prefix + "schedule/#"}, d.receive)
+	client, err := mqtt.Connect(ctx, broker, logger, []string{d.prefix + "zone/+/set", d.prefix + "timezone/set", d.prefix + "master/set", d.prefix + "schedule/#"}, d.receive)
 	if err != nil {
 		return nil, err
 	}
@@ -155,6 +157,9 @@ func (d *Device) receive(topic string, payload []byte) {
 	case part[0] == "master" && len(payload) == 1 && payload[0] >= '0' && payload[0] <= '0'+zones:
 		d.master = int(payload[0] - '0')
 		d.event("master_update", d.master)
+	case part[0] == "timezone" && len(payload) > 0 && len(payload) < 64:
+		d.clock = string(payload)
+		d.reportSchedule(0, "set") // it names the time zone
 	case part[0] == "schedule":
 		n := number(slots - 1)
 		switch {
@@ -203,7 +208,7 @@ func (d *Device) reportSchedule(slot int, why string) {
 		Why string `json:"why"`
 		TZ  string `json:"tz"`
 		schedule
-	}{why, "", s})
+	}{why, d.clock, s})
 	d.post(message{topic: fmt.Sprintf("state/schedule/%d", slot), payload: string(payload)})
 }
 
@@ -216,15 +221,17 @@ func (d *Device) watchClock(ctx context.Context) {
 			return
 		case <-time.After(time.Second):
 		}
-		now := time.Now().UTC()
+		now := time.Now().Truncate(time.Minute)
 		if minute := now.Format("2006-01-02 15:04"); minute == last {
 			continue
 		} else {
 			last = minute
 		}
 		d.mu.Lock()
+		local := now.In(device.Clock(d.clock))
 		for i, s := range d.slots {
-			if s.IsActive && s.HasTime && len(s.Steps) > 0 && s.Hour == now.Hour() && s.Minute == now.Minute() && s.Days&(1<<now.Weekday()) != 0 {
+			if s.IsActive && s.HasTime && len(s.Steps) > 0 && s.Days&(1<<local.Weekday()) != 0 &&
+				device.StartOn(local, s.Hour*60+s.Minute).Equal(now) {
 				d.startSchedule(i)
 				break
 			}

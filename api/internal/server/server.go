@@ -35,6 +35,7 @@ var Module = fx.Options(
 		http.AsHTTPHandler(v1.NewAuthHandler),
 		http.AsHTTPHandler(v1.NewDeviceHandler),
 		http.AsHTTPHandler(v1.NewPairingHandler),
+		http.AsHTTPHandler(v1.NewLocationHandler),
 		func() v1.StreamTimes { return v1.DefaultStreamTimes },
 		http.AsHTTPHandler(v1.NewStreamHandler),
 	),

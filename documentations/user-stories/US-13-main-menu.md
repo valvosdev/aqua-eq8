@@ -1,6 +1,6 @@
 # US-13: Main menu and Home
 
-> **Plane:** not created · priority: medium · labels: feature, area/api, area/mobile, area/web, area/firmware
+> **Plane:** VLS-23 · priority: medium · labels: feature, area/api, area/mobile, area/web, area/firmware
 
 **As a** signed-in user, **I want** a menu at the bottom of every page, **so that** each part of the app is one tap away.
 
@@ -15,7 +15,7 @@ In:
 
 Out:
 
-- Locations with a name and a time zone, and more than one controller. They come to Garden with a story of their own.
+- Locations with a name and a time zone: [US-14](US-14-locations.md). More than one controller: [US-15](US-15-several-controllers.md).
 - Settings for the user and the app. They come to Profile.
 
 ## Acceptance criteria

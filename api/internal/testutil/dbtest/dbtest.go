@@ -29,11 +29,14 @@ func Open(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if d, err := db.DB(); err == nil {
-			_ = d.Close()
-		}
-	})
+	pool, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Many tests run at once, and the local PostgreSQL takes 100 connections in all.
+	pool.SetMaxOpenConns(4)
+	pool.SetMaxIdleConns(1)
+	t.Cleanup(func() { _ = pool.Close() })
 	return db
 }
 

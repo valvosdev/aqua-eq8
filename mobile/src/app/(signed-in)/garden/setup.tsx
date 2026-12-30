@@ -1,6 +1,6 @@
 import {
-  errorText, spacing, useAuth, useControllerSetup, useGarden, useSnapshot,
-  type DashboardSnapshot, type DashboardSource, type SetupField,
+  errorText, spacing, useAuth, useControllerSetup, useGarden, usePlaces, useSnapshot,
+  type DashboardSnapshot, type DashboardSource, type Places, type SetupField,
 } from "@aqua-eq8/client";
 import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import { bluetoothFinder } from "../../../bluetoothFinder";
 import { Button } from "../../../components/Button";
 import { Failure } from "../../../components/Failure";
 import { Field } from "../../../components/Field";
+import { TimeZoneField } from "../../../components/TimeZoneField";
 import { FormScreen } from "../../../components/FormScreen";
 import { Message } from "../../../components/Message";
 import { Text } from "../../../components/Text";
@@ -21,20 +22,24 @@ export default function SetupScreen() {
   const router = useRouter();
   const { session } = useAuth();
   const { source } = useGarden();
-  const { snapshot, error, retry } = useSnapshot(source, useVisible());
+  const visible = useVisible();
+  const garden = useSnapshot(source, visible);
+  const { snapshot } = garden;
+  const { places, error: placesError, retry } = usePlaces(source, visible);
+  const error = garden.error ?? placesError;
   const [inPassword, setInPassword] = useState(false);
   const back = () => router.dismissTo("/garden");
   if (session && session.account.role !== "OWNER") return <Redirect href="/garden" />;
   return (
     <FormScreen title={t("setup.title")} showEnd={inPassword}>
       <Button kind="link" label={t("common.back")} onPress={back} />
-      {snapshot ? (
-        <Steps source={source} device={snapshot.device} onPassword={setInPassword} onDone={back} />
+      {snapshot && places ? (
+        <Steps source={source} device={snapshot.device} places={places} onPassword={setInPassword} onDone={back} />
       ) : error ? (
         <Message
           title={t("dashboard.failedTitle")}
           body={errorText(t, error)}
-          action={{ label: t("connection.retry"), busy: false, run: retry }}
+          action={{ label: t("connection.retry"), busy: false, run: () => (garden.error ? garden.retry() : retry()) }}
         />
       ) : (
         <Text color="textMuted">{t("dashboard.loading")}</Text>
@@ -46,14 +51,17 @@ export default function SetupScreen() {
 interface StepsProps {
   source: DashboardSource;
   device: DashboardSnapshot["device"];
+  places: Places;
   /** Whether the Wi-Fi password, the last field, has the focus. */
   onPassword: (focused: boolean) => void;
   onDone: () => void;
 }
 
-function Steps({ source, device, onPassword, onDone }: StepsProps) {
+function Steps({ source, device, places, onPassword, onDone }: StepsProps) {
   const { t } = useTranslation();
-  const setup = useControllerSetup(source, source.finder ?? bluetoothFinder, device, t("setup.defaultName"));
+  const setup = useControllerSetup(source, source.finder ?? bluetoothFinder, device, places, {
+    name: t("setup.defaultName"), location: t("locations.defaultName"),
+  });
   const { step, busy, networks, values } = setup;
   const field = (name: SetupField) => ({
     value: values[name],
@@ -62,6 +70,36 @@ function Steps({ source, device, onPassword, onDone }: StepsProps) {
     autoCorrect: false,
     spellCheck: false,
   });
+
+  if (step === "place") {
+    const isNewPlace = values.location === "";
+    return (
+      <>
+        <Text>{t("setup.placeIntro")}</Text>
+        {setup.isNew && <Field label={t("setup.name")} autoComplete="off" {...field("name")} />}
+        {places.locations.length > 0 && (
+          <>
+            <Text bold>{t("setup.where")}</Text>
+            {[...places.locations, { id: "", name: t("setup.newLocation") }].map(({ id, name }) => (
+              <Button key={id} kind="secondary" wide selected={id === values.location} label={name} onPress={() => setup.change("location", id)} />
+            ))}
+          </>
+        )}
+        {isNewPlace && (
+          <>
+            <Field label={t("setup.locationName")} hint={t("locations.nameHint")} autoComplete="off" {...field("locationName")} />
+            <TimeZoneField
+              value={values.timeZone}
+              timeZones={places.timeZones}
+              error={setup.problems.timeZone && errorText(t, setup.problems.timeZone)}
+              onChange={(zone) => setup.change("timeZone", zone)}
+            />
+          </>
+        )}
+        <Button label={t("setup.next")} onPress={setup.submitPlace} />
+      </>
+    );
+  }
 
   if (step === "find") {
     return (
@@ -93,7 +131,6 @@ function Steps({ source, device, onPassword, onDone }: StepsProps) {
     return (
       <>
         <Text bold>{setup.controller}</Text>
-        {setup.isNew && <Field label={t("setup.name")} autoComplete="off" {...field("name")} />}
         <Field
           label={t("setup.pin")}
           hint={t("setup.pinHint")}

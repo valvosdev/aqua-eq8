@@ -17,6 +17,7 @@ import (
 	"github.com/valvosdev/aqua-eq8/api/internal/simdevice"
 	"github.com/valvosdev/aqua-eq8/api/internal/storage/postgres"
 	"github.com/valvosdev/aqua-eq8/api/internal/testutil/dbtest"
+	"github.com/valvosdev/aqua-eq8/api/internal/usecases/locations"
 	"github.com/valvosdev/aqua-eq8/api/internal/usecases/watering"
 )
 
@@ -49,6 +50,7 @@ func (silent) Notify(context.Context, watering.Change) {}
 
 // system is everything but HTTP: database, service, gateway, a real broker and a simulated device.
 type system struct {
+	places locations.Service
 	*watering.ServiceImpl
 	who    watering.Caller
 	device *device.Device
@@ -73,6 +75,7 @@ func newSystem(t *testing.T, api mqtt.Options, master int, delay time.Duration) 
 		t.Fatal(err)
 	}
 	gateway := mqtt.NewGateway(api, uuid.NewString(), logger) // its own group: other tests must not take the events
+	s.places = locations.NewService(postgres.NewLocationStore(db), silent{}, time.Now)
 	s.ServiceImpl = watering.NewService(store, gateway, silent{}, logger, time.Now)
 	if err := gateway.Start(s.HandleEvent); err != nil {
 		t.Fatal(err)
@@ -187,6 +190,32 @@ func TestOnlineAndOffline(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Error("heard nothing")
 	}
+}
+
+func TestTimeZoneOfTheLocation(t *testing.T) {
+	t.Parallel()
+	s := newSystem(t, broker(t), 0, 0)
+	clock := func(posix string) func() bool {
+		return func() bool {
+			d, err := s.Device(t.Context(), s.who, s.device.ID)
+			return err == nil && d.TimeZone != nil && *d.TimeZone == posix && !d.ClockWaiting()
+		}
+	}
+	eventually(t, "reported", clock(""))
+	in := locations.Input{Name: "Home", TimeZone: "Europe/London"}
+	l, err := s.places.Add(t.Context(), s.who, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.places.Move(t.Context(), s.who, s.device.ID, l.ID); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "London", clock("GMT0BST,M3.5.0/1,M10.5.0"))
+	in.TimeZone = "America/New_York"
+	if _, err := s.places.Change(t.Context(), s.who, l.ID, in); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "New York", clock("EST5EDT,M3.2.0,M11.1.0"))
 }
 
 func TestDeviceThatIsOff(t *testing.T) {

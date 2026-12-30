@@ -15,7 +15,7 @@ In:
 Out:
 
 - Starting a schedule from the app, a calendar, and weather.
-- Changing the time zone.
+- Changing the time zone: see [US-14](US-14-locations.md).
 
 ## Acceptance criteria
 

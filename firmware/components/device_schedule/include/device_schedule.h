@@ -42,6 +42,12 @@ typedef struct {
 esp_err_t device_schedule_init(zone_controller_handle_t zone_engine);
 
 /**
+ * @brief Sets the time zone that schedules run by. It isn't stored here.
+ * @param posix such as "GMT0BST,M3.5.0/1,M10.5.0"
+ */
+void device_schedule_set_time_zone(const char *posix);
+
+/**
  * @brief Starts execution of a specific schedule profile by its array index.
  * @param index 0 to (MAX_SCHEDULES - 1)
  */

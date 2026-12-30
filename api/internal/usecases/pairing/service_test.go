@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/valvosdev/aqua-eq8/api/internal/domain/device"
@@ -36,19 +37,24 @@ func TestAddAndSetUp(t *testing.T) {
 	owner := watering.Caller{Roles: []string{"OWNER"}}
 	owner.UserID, owner.AccountID = dbtest.AddOwner(t, db)
 
+	place := &device.Location{AccountID: owner.AccountID, Name: "Home", TimeZone: "Europe/London"}
+	if err := postgres.NewLocationStore(db).AddLocation(t.Context(), place); err != nil {
+		t.Fatal(err)
+	}
+
 	for _, name := range []string{"", "  ", "a\nb", strings.Repeat("ă", device.MaxName+1)} {
-		if _, err := s.Add(t.Context(), owner, name); !errors.Is(err, pairing.ErrInvalidName) {
+		if _, err := s.Add(t.Context(), owner, name, place.ID); !errors.Is(err, pairing.ErrInvalidName) {
 			t.Errorf("%q: %v", name, err)
 		}
 	}
 	for _, role := range []string{"OPERATOR", "VIEWER"} {
 		who := owner
 		who.Roles = []string{role}
-		if _, err := s.Add(t.Context(), who, "Garden"); !errors.Is(err, watering.ErrNotAllowed) {
+		if _, err := s.Add(t.Context(), who, "Garden", place.ID); !errors.Is(err, watering.ErrNotAllowed) {
 			t.Errorf("%s: %v", role, err)
 		}
 	}
-	if _, err := pairing.NewService(store, told, "").Add(t.Context(), owner, "Garden"); !errors.Is(err, pairing.ErrUnavailable) {
+	if _, err := pairing.NewService(store, told, "").Add(t.Context(), owner, "Garden", place.ID); !errors.Is(err, pairing.ErrUnavailable) {
 		t.Errorf("without a broker address: %v", err)
 	}
 	if len(told.all) != 0 {
@@ -59,7 +65,7 @@ func TestAddAndSetUp(t *testing.T) {
 	results := make([]error, 5)
 	var wg sync.WaitGroup
 	for i := range results {
-		wg.Go(func() { _, results[i] = s.Add(t.Context(), owner, " Garden ") })
+		wg.Go(func() { _, results[i] = s.Add(t.Context(), owner, " Garden ", place.ID) })
 	}
 	wg.Wait()
 	added := 0
@@ -75,7 +81,7 @@ func TestAddAndSetUp(t *testing.T) {
 		t.Fatalf("%d added, %d saved, %v", added, len(devices), err)
 	}
 	d := devices[0]
-	if d.Name != "Garden" || len(d.Zones) != 8 || len(d.Schedules) != 4 || d.LastSeenAt != nil {
+	if d.Name != "Garden" || len(d.Zones) != 8 || len(d.Schedules) != 4 || d.LastSeenAt != nil || d.Location == nil || d.Location.ID != place.ID {
 		t.Errorf("%+v", d)
 	}
 	if len(told.all) != 1 || told.all[0].AccountID != owner.AccountID || told.all[0].DeviceID != d.ID || !told.all[0].Device {
@@ -86,7 +92,7 @@ func TestAddAndSetUp(t *testing.T) {
 		t.Errorf("%+v, %v", found, err)
 	}
 
-	got, err := s.Setup(t.Context(), owner, d.ID, "Europe/London")
+	got, err := s.Setup(t.Context(), owner, d.ID)
 	want := pairing.Settings{
 		Address:   device.Address{Tenant: owner.AccountID.String(), Device: d.ID.String()},
 		BrokerURL: broker, TimeZone: "GMT0BST,M3.5.0/1,M10.5.0", MasterDelaySeconds: 5,
@@ -101,20 +107,18 @@ func TestAddAndSetUp(t *testing.T) {
 	for _, tc := range []struct {
 		who  watering.Caller
 		id   uuid.UUID
-		zone string
 		want error
 	}{
-		{operator, d.ID, "Europe/London", watering.ErrNotAllowed},
-		{stranger, d.ID, "Europe/London", watering.ErrDeviceNotFound},
-		{owner, uuid.New(), "Europe/London", watering.ErrDeviceNotFound},
-		{owner, d.ID, "Atlantis", pairing.ErrInvalidTimeZone},
+		{operator, d.ID, watering.ErrNotAllowed},
+		{stranger, d.ID, watering.ErrDeviceNotFound},
+		{owner, uuid.New(), watering.ErrDeviceNotFound},
 	} {
-		if _, err := s.Setup(t.Context(), tc.who, tc.id, tc.zone); !errors.Is(err, tc.want) {
+		if _, err := s.Setup(t.Context(), tc.who, tc.id); !errors.Is(err, tc.want) {
 			t.Errorf("%v, want %v", err, tc.want)
 		}
 	}
-	if _, err := s.Add(t.Context(), stranger, "Garden"); err != nil {
-		t.Errorf("another account: %v", err)
+	if _, err := s.Add(t.Context(), stranger, "Garden", place.ID); !errors.Is(err, pairing.ErrNoLocation) {
+		t.Errorf("another account's location: %v", err)
 	}
 }
 
@@ -132,8 +136,20 @@ func TestSetUpAgain(t *testing.T) {
 	if err := store.AddDevice(t.Context(), d); err != nil {
 		t.Fatal(err)
 	}
-	got, err := pairing.NewService(store, &news{}, broker).Setup(t.Context(), owner, d.ID, "UTC")
-	if err != nil || got.Address != d.Address() || got.Master != 2 || got.MasterDelaySeconds != 9 {
+	s := pairing.NewService(store, &news{}, broker)
+	if _, err := s.Setup(t.Context(), owner, d.ID); !errors.Is(err, pairing.ErrNoLocation) {
+		t.Errorf("without a location: %v", err)
+	}
+	places := postgres.NewLocationStore(db)
+	place := &device.Location{AccountID: owner.AccountID, Name: "Home", TimeZone: "UTC"}
+	if err := places.AddLocation(t.Context(), place); err != nil {
+		t.Fatal(err)
+	}
+	if err := places.MoveDevice(t.Context(), owner.AccountID, d.ID, place.ID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Setup(t.Context(), owner, d.ID)
+	if err != nil || got.TimeZone != "UTC0" || got.Address != d.Address() || got.Master != 2 || got.MasterDelaySeconds != 9 {
 		t.Errorf("%+v, %v", got, err)
 	}
 }

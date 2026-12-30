@@ -3,9 +3,10 @@ import {
   WEEK, zoneName,
   type DashboardSnapshot, type DashboardSource, type Schedule,
 } from "@aqua-eq8/client";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Field } from "../components/Field";
 import { Message } from "../components/Message";
 import { TopBar } from "../components/TopBar";
@@ -224,35 +225,16 @@ function Form({ schedule, snapshot: { zones, schedules = [] }, source }: { sched
           )}
         </div>
       </form>
-      {clearing && <ClearDialog name={schedule.name} onClear={() => void clear()} onClose={() => setClearing(false)} />}
+      {clearing && (
+        <ConfirmDialog
+          title={t("scheduleForm.clearQuestion", { name: schedule.name })}
+          body={t("scheduleForm.clearBody")}
+          confirm={t("scheduleForm.clear")}
+          keep={t("scheduleForm.keep")}
+          onConfirm={() => void clear()}
+          onClose={() => setClearing(false)}
+        />
+      )}
     </>
-  );
-}
-
-function ClearDialog({ name, onClear, onClose }: { name: string; onClear: () => void; onClose: () => void }) {
-  const { t } = useTranslation();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const keep = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-    keep.current?.focus();
-  }, []);
-  return (
-    <dialog ref={dialog} aria-labelledby="clear-title" aria-describedby="clear-body" onClose={onClose}>
-      <div className="form">
-        <h2 id="clear-title" className="break">
-          {t("scheduleForm.clearQuestion", { name })}
-        </h2>
-        <p id="clear-body">{t("scheduleForm.clearBody")}</p>
-        <div className="actions">
-          <button type="button" className="button danger" onClick={onClear}>
-            {t("scheduleForm.clear")}
-          </button>
-          <button type="button" ref={keep} className="button secondary" onClick={() => dialog.current?.close()}>
-            {t("scheduleForm.keep")}
-          </button>
-        </div>
-      </div>
-    </dialog>
   );
 }

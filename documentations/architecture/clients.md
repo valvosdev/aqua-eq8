@@ -45,7 +45,8 @@ are shared, so the two apps can't disagree about them.
 | Sign in | Yes | Yes | US-02 |
 | Forgot password | Yes | Yes | US-03 |
 | Home (dashboard) | Yes | Yes | US-04, US-07, US-13 |
-| Garden: the controller | Yes | Yes | US-13 |
+| Garden: the controller and the locations | Yes | Yes | US-13, US-14 |
+| Location, move the controller | Yes | Yes | US-14 |
 | Profile, sign out | Yes | Yes | US-02, US-13 |
 | Set up a controller over Bluetooth | Yes | Points to the phone app | US-12 |
 | Schedules | Yes | Yes | US-10 |
@@ -118,6 +119,8 @@ real controllers, or the pretend ones of the demo. The Bluetooth part is Espress
 `@orbital-systems/react-native-esp-idf-provisioning`. It isn't in Expo Go, so real setup needs a
 [development build](../../mobile/README.md#bluetooth).
 
+It begins with the controller's name and location, unless both are known. A new location is saved only once the PIN is proved.
+
 **The Wi-Fi name and password exist only in the state of that hook**, and go only to the controller. Don't store, log or send them, don't
 put them in an address or an error, and never switch on the library's logs: on iOS they contain both. `mobile/src/setup.test.tsx` checks
 storage, network and console.
@@ -146,6 +149,9 @@ whether a button or a schedule opened a zone. The next runs are shown only once 
 The rules are in `packages/client/src/schedules`: the form with its checks, the text for days and times, and which schedule is skipped
 when two overlap. The API checks the same limits again. A schedule shows "Waiting for the controller" until the controller has
 confirmed it, and after 2 minutes a hint that the controller may be off.
+
+Times are the location's, never converted to the phone's. The Schedule page names the location and its time zone, and Home does when the
+phone's clock differs. `packages/client/src/locations` holds the forms and the time zone search.
 
 Development builds can switch the dashboard to demo data. That is the only place where it is used.
 

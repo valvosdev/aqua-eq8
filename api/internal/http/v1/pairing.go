@@ -3,6 +3,7 @@ package v1
 import (
 	nhttp "net/http"
 
+	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 	"github.com/valvosdev/aqua-eq8/api/internal/http"
 	"github.com/valvosdev/aqua-eq8/api/internal/usecases/pairing"
@@ -26,12 +27,13 @@ func (h *PairingHandler) Add(c *echo.Context) error {
 		return err
 	}
 	var req struct {
-		Name string `json:"name"`
+		Name       string    `json:"name"`
+		LocationID uuid.UUID `json:"location_id"`
 	}
 	if err := c.Bind(&req); err != nil {
 		return err
 	}
-	d, err := h.service.Add(c.Request().Context(), who, req.Name)
+	d, err := h.service.Add(c.Request().Context(), who, req.Name, req.LocationID)
 	if err != nil {
 		return err
 	}
@@ -43,13 +45,7 @@ func (h *PairingHandler) Setup(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	var req struct {
-		TimeZone string `json:"time_zone"`
-	}
-	if err := c.Bind(&req); err != nil {
-		return err
-	}
-	s, err := h.service.Setup(c.Request().Context(), who, id, req.TimeZone)
+	s, err := h.service.Setup(c.Request().Context(), who, id)
 	if err != nil {
 		return err
 	}

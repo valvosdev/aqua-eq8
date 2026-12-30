@@ -237,6 +237,15 @@ func deviceBody(d *device.Device) map[string]any {
 	body := map[string]any{
 		"id": d.ID, "name": d.Name, "last_seen_at": utc(d.LastSeenAt), "online": d.Online, "zones": zones, "activity": activity, "schedules": schedules,
 	}
+	body["location"] = nil
+	if d.Location != nil {
+		body["location"] = locationBody(d.Location)
+	}
+	clock := "saved" // it runs by its location's clock
+	if d.ClockWaiting() {
+		clock = "waiting"
+	}
+	body["clock"] = clock
 	if d.NextRuns != nil { // left out otherwise: an empty list means that nothing will run
 		runs := make([]any, len(d.NextRuns))
 		for i, r := range d.NextRuns {

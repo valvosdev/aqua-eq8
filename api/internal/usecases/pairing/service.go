@@ -18,10 +18,10 @@ import (
 )
 
 var (
-	ErrInvalidName     = apperr.New(apperr.Validation, "invalid_device_name", "A controller's name needs 1 to 40 characters.")
-	ErrInvalidTimeZone = apperr.New(apperr.Validation, "invalid_time_zone", "This time zone isn't known.")
-	ErrDeviceExists    = apperr.New(apperr.Conflict, "device_exists", "This account has a controller already.")
-	ErrUnavailable     = apperr.New(apperr.Unavailable, "setup_unavailable", "This server isn't ready for new controllers yet.")
+	ErrInvalidName  = apperr.New(apperr.Validation, "invalid_device_name", "A controller's name needs 1 to 40 characters.")
+	ErrNoLocation   = apperr.New(apperr.Conflict, "location_missing", "Say first where the controller is.")
+	ErrDeviceExists = apperr.New(apperr.Conflict, "device_exists", "This account has a controller already.")
+	ErrUnavailable  = apperr.New(apperr.Unavailable, "setup_unavailable", "This server isn't ready for new controllers yet.")
 )
 
 // masterDelaySeconds is what the firmware uses too.
@@ -37,7 +37,8 @@ type Settings struct {
 }
 
 type Store interface {
-	// AddFirstDevice returns ErrDeviceExists if the account has a device.
+	// AddFirstDevice returns ErrDeviceExists if the account has a device, and domain.ErrNotFound if it hasn't this location.
+	// It fills in the location.
 	AddFirstDevice(ctx context.Context, d *device.Device) error
 	// Device returns domain.ErrNotFound for another account's device.
 	Device(ctx context.Context, accountID, id uuid.UUID) (*device.Device, error)
@@ -45,9 +46,9 @@ type Store interface {
 
 type Service interface {
 	// Add creates the account's controller. It is known, but not connected yet.
-	Add(ctx context.Context, who watering.Caller, name string) (*device.Device, error)
-	// Setup returns what to tell a controller, so that it becomes this one. timeZone is a name such as "Europe/London".
-	Setup(ctx context.Context, who watering.Caller, id uuid.UUID, timeZone string) (*Settings, error)
+	Add(ctx context.Context, who watering.Caller, name string, locationID uuid.UUID) (*device.Device, error)
+	// Setup returns what to tell a controller, so that it becomes this one.
+	Setup(ctx context.Context, who watering.Caller, id uuid.UUID) (*Settings, error)
 }
 
 type service struct {
@@ -61,7 +62,7 @@ func NewService(store Store, notifier watering.Notifier, brokerURL string) Servi
 	return &service{store, notifier, brokerURL}
 }
 
-func (s *service) Add(ctx context.Context, who watering.Caller, name string) (*device.Device, error) {
+func (s *service) Add(ctx context.Context, who watering.Caller, name string, locationID uuid.UUID) (*device.Device, error) {
 	if err := s.check(who); err != nil {
 		return nil, err
 	}
@@ -73,15 +74,17 @@ func (s *service) Add(ctx context.Context, who watering.Caller, name string) (*d
 	if err != nil {
 		return nil, err
 	}
-	d.MqttDeviceID = d.ID.String()
-	if err := s.store.AddFirstDevice(ctx, d); err != nil {
+	d.MqttDeviceID, d.LocationID = d.ID.String(), &locationID
+	if err := s.store.AddFirstDevice(ctx, d); errors.Is(err, domain.ErrNotFound) {
+		return nil, ErrNoLocation
+	} else if err != nil {
 		return nil, err
 	}
 	s.notifier.Notify(ctx, watering.Change{AccountID: d.AccountID, DeviceID: d.ID, Device: true})
 	return d, nil
 }
 
-func (s *service) Setup(ctx context.Context, who watering.Caller, id uuid.UUID, timeZone string) (*Settings, error) {
+func (s *service) Setup(ctx context.Context, who watering.Caller, id uuid.UUID) (*Settings, error) {
 	d, err := s.store.Device(ctx, who.AccountID, id)
 	if errors.Is(err, domain.ErrNotFound) {
 		return nil, watering.ErrDeviceNotFound
@@ -91,9 +94,9 @@ func (s *service) Setup(ctx context.Context, who watering.Caller, id uuid.UUID, 
 	if err := s.check(who); err != nil {
 		return nil, err
 	}
-	posix, ok := device.PosixTimeZone(timeZone)
-	if !ok {
-		return nil, ErrInvalidTimeZone
+	posix := d.WantedClock()
+	if posix == "" {
+		return nil, ErrNoLocation
 	}
 	return &Settings{
 		Address: d.Address(), BrokerURL: s.brokerURL, TimeZone: posix,

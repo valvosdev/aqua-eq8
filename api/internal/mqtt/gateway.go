@@ -124,6 +124,10 @@ func (g *Gateway) SendSchedule(ctx context.Context, to device.Address, slot int,
 	return g.publish(ctx, scheduleSetTopic(to, slot-1), string(payload))
 }
 
+func (g *Gateway) SetTimeZone(ctx context.Context, to device.Address, posix string) error {
+	return g.publish(ctx, timeZoneSetTopic(to), posix)
+}
+
 // StopSchedules ends whichever schedule runs. The device ignores the message for the others.
 func (g *Gateway) StopSchedules(ctx context.Context, to device.Address) error {
 	for slot := range scheduleSlots {

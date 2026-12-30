@@ -1,7 +1,8 @@
 import { ApiError } from "../api/error";
 import { createDemoFinder } from "../setup/finder";
 import { hasPlans } from "../schedules/plan";
-import type { Activity, Controller, DashboardSnapshot, DashboardSource, NextRun, Plan, Schedule, WaterDay, Zone } from "./source";
+import { ownTimeZone } from "../locations/timeZones";
+import type { Activity, Controller, DashboardSnapshot, DashboardSource, Location, NextRun, Plan, Schedule, WaterDay, Zone } from "./source";
 
 export const DEMO_MODES = ["normal", "partly", "offline", "failing", "empty", "loading", "error"] as const;
 export type DemoMode = (typeof DEMO_MODES)[number];
@@ -17,6 +18,7 @@ const FIRST_REPORT_MS = 2_000;
 /** The firmware's pause between opening the master valve and the zone. */
 const MASTER_DELAY_MS = 5_000;
 const MINUTE = 60_000;
+const TIME_ZONES = ["America/New_York", "Asia/Tokyo", "Europe/Chisinau", "Europe/London", "Europe/Paris", "UTC"];
 const NAMES = ["Master valve", "Front lawn", "Roses", "Vegetables", "Back lawn", "Hedge", "Herbs", "Fruit trees"];
 
 interface DemoZone {
@@ -42,6 +44,14 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let activity: Activity[] = [];
   let isEmpty = mode === "empty";
+  let locations: Location[] = isEmpty
+    ? []
+    : [
+        { id: "home", name: "Home", address: "1 High Street", timeZone: ownTimeZone(TIME_ZONES) || "UTC" },
+        { id: "cabin", name: "Cabin", address: "", timeZone: "America/New_York" },
+      ];
+  let here = "home";
+  let clockWaiting = false;
 
   const plan = (name: string, startTime: string | null, days: number[], steps: [zone: number, minutes: number][], isActive = true): Plan => ({
     name, startTime, days, isActive, pauseSeconds: 20, steps: steps.map(([zoneNumber, minutes]) => ({ zoneNumber, seconds: minutes * 60 })),
@@ -89,7 +99,7 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
       ...now,
       ...next,
       controllers,
-      device: { id: "demo", name: "Home garden", online, lastSeenAt: at(online ? Date.now() : created - 3 * MINUTE) },
+      device: { id: "demo", name: "Home garden", online, lastSeenAt: at(online ? Date.now() : created - 3 * MINUTE), location: locations.find(({ id }) => id === here) ?? null, clockWaiting },
       zones: zones.map((zone) => ({
         number: zone.number,
         name: zone.name,
@@ -153,6 +163,16 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
     publish();
   }
 
+  /** The pretend controller takes over a new time zone after a moment. Its schedules stay by the clock of this phone. */
+  function sendClock() {
+    clockWaiting = true;
+    publish();
+    if (online) setTimeout(() => {
+      clockWaiting = false;
+      publish();
+    }, CONFIRM_MS);
+  }
+
   const find = (number: number) => {
     const zone = others.find((candidate) => candidate.number === number);
     if (!zone) throw new Error(`zone ${number} can't be switched`);
@@ -206,9 +226,31 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
         publish();
       }, CONFIRM_MS);
     },
-    prepareSetup: async () => {
+    prepareSetup: async (_name, locationId) => {
       await sleep(ANSWER_MS);
+      here = locationId || here;
       return {};
+    },
+    locations: () => sleep(ANSWER_MS).then(() => [...locations]),
+    timeZones: () => Promise.resolve([...new Set([...TIME_ZONES, Intl.DateTimeFormat().resolvedOptions().timeZone])].sort()),
+    saveLocation: async (input, id) => {
+      await sleep(ANSWER_MS);
+      const before = locations.find((each) => each.id === id);
+      const saved = { ...input, id: id ?? `new-${Date.now()}` };
+      locations = before ? locations.map((each) => (each === before ? saved : each)) : [...locations, saved];
+      if (id === here && before?.timeZone !== saved.timeZone) sendClock();
+      else publish();
+      return saved;
+    },
+    deleteLocation: async (id) => {
+      await sleep(ANSWER_MS);
+      if (id === here && !isEmpty) throw new ApiError("location_in_use", 409);
+      locations = locations.filter((each) => each.id !== id);
+    },
+    moveController: async ({ id }) => {
+      await sleep(ANSWER_MS);
+      here = id;
+      sendClock();
     },
     finder: createDemoFinder(() => {
       setTimeout(() => {

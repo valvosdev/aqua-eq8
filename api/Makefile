@@ -29,7 +29,7 @@ simulator: .env ## a device without valves: make simulator ARGS="-tenant 1 -devi
 	@$(WITH_ENV) go run ./cmd/simulator $(ARGS)
 
 test: ## all tests; needs `make up`
-	go test -race ./...
+	go test -race -p 4 ./... # more at once need too many database connections
 
 check: ## what must pass before a commit
 	@test -z "$$(gofmt -l .)" || { gofmt -l .; echo "run gofmt -w ."; exit 1; }

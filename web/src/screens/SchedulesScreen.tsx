@@ -1,5 +1,5 @@
 import {
-  describePlan, errorText, findOverlap, formatClock, formatWhen, isSetUp, UNCONFIRMED_MS, useAuth, useCountdown, useGarden, useScheduleSwitch,
+  describePlan, errorText, findOverlap, formatClock, formatWhen, isSetUp, showTimeZone, UNCONFIRMED_MS, useAuth, useCountdown, useGarden, useScheduleSwitch,
   useSnapshot,
   type DashboardSnapshot, type DashboardSource, type Schedule,
 } from "@aqua-eq8/client";
@@ -49,6 +49,11 @@ function List({ snapshot, source }: { snapshot: DashboardSnapshot; source: Dashb
   const canChange = session?.account.role !== "VIEWER";
   return (
     <>
+      {snapshot.device?.location && (
+        <p className="muted break">
+          {t("schedules.timeZone", { location: snapshot.device.location.name, timeZone: showTimeZone(snapshot.device.location.timeZone) })}
+        </p>
+      )}
       {!live && (
         <p role="status" className="muted">
           {t("dashboard.stale", { when: formatWhen(t, updatedAt) })}
