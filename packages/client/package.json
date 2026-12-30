@@ -1,0 +1,13 @@
+{
+  "name": "@aqua-eq8/client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "What the mobile and web app share: API calls, rules, texts and design tokens. No UI.",
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./tokens": "./src/theme/tokens.ts" },
+  "types": "./src/index.ts",
+  "scripts": { "typecheck": "tsc", "test": "vitest run" },
+  "dependencies": { "i18next": "^27.2.17" },
+  "peerDependencies": { "react": "^19.3.0" },
+  "devDependencies": { "@types/react": "~19.3.0", "vitest": "^5.1.2" }
+}

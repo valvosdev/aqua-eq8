@@ -1,0 +1,61 @@
+# Local development only: PostgreSQL, Redis, an MQTT broker and a mail catcher for an API running on your machine.
+# Start it from api/ with `make up`. The passwords here are public, so every port answers on this machine only.
+name: aqua-eq8-local
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: aqua
+      POSTGRES_PASSWORD: aqua-local
+      POSTGRES_DB: aqua
+    ports: ["127.0.0.1:${AQUA_LOCAL_POSTGRES_PORT:-5432}:5432"]
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      # Over TCP: the first start answers on its socket before it is really ready.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "aqua", "-d", "aqua"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    ports: ["127.0.0.1:${AQUA_LOCAL_REDIS_PORT:-6379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Creates a test certificate authority, a broker and a client certificate in ./certs, once.
+  certs:
+    image: alpine/openssl@sha256:f401ae0371b85a817461243aed367f9381e71189c284c8939d6f0addd97ab002
+    entrypoint: ["/bin/sh", "/make-certs.sh"]
+    volumes:
+      - ./mosquitto/make-certs.sh:/make-certs.sh:ro
+      - ./certs:/certs
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.18
+    depends_on:
+      certs: { condition: service_completed_successfully }
+    ports: ["127.0.0.1:${AQUA_LOCAL_MQTT_PORT:-8883}:8883"]
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./certs:/mosquitto/certs:ro
+    healthcheck:
+      test: ["CMD", "mosquitto_pub", "-h", "localhost", "-p", "8883", "-t", "health", "-n",
+             "--cafile", "/mosquitto/certs/ca.crt", "--cert", "/mosquitto/certs/client.crt", "--key", "/mosquitto/certs/client.key"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  # Catches all email. Read it at http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${AQUA_LOCAL_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${AQUA_LOCAL_MAIL_PORT:-8025}:8025"
+
+volumes:
+  postgres:

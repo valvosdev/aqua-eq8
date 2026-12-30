@@ -1,0 +1,120 @@
+package device
+
+import (
+	"bytes"
+	"encoding/binary"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/valvosdev/aqua-eq8/api/internal/domain"
+)
+
+const (
+	// ScheduleCount is how many schedules a controller keeps. They are numbered from 1.
+	ScheduleCount = 4
+	MaxSteps      = 8
+	// MaxScheduleName is in bytes: the device keeps no more.
+	MaxScheduleName = 31
+	MaxPauseSeconds = 3600
+	EveryDay        = 1<<7 - 1
+)
+
+// Step waters one zone.
+type Step struct {
+	ZoneNumber int `json:"zone_number"`
+	Seconds    int `json:"seconds"`
+}
+
+// Plan is what a schedule does: its zones one after another.
+type Plan struct {
+	Name     string
+	IsActive bool
+	// StartMinute is in minutes after midnight, in the device's time zone. Nil: it only runs when started by hand.
+	StartMinute *int
+	// Days has one bit per weekday, as time.Weekday counts them.
+	Days         int
+	PauseSeconds int
+	Steps        []Step `gorm:"serializer:json"`
+}
+
+// Send makes the schedule due now.
+func (s *Schedule) Send(now time.Time) {
+	s.SavedAt, s.WaitingSince, s.SendAt, s.Attempts = nil, &now, &now, 0
+}
+
+// Same says whether two plans water in the same way. The days don't matter without a start time.
+func (p Plan) Same(o Plan) bool {
+	if (p.StartMinute == nil) != (o.StartMinute == nil) || p.StartMinute != nil && (*p.StartMinute != *o.StartMinute || p.Days != o.Days) {
+		return false
+	}
+	return p.Name == o.Name && p.IsActive == o.IsActive && p.PauseSeconds == o.PauseSeconds && slices.Equal(p.Steps, o.Steps)
+}
+
+// Schedule is one of the device's slots, with what the user wants in it. The device runs it by itself.
+type Schedule struct {
+	domain.BaseEntity
+	DeviceID uuid.UUID
+	Slot     int
+	Plan
+	// SavedAt is when the device reported exactly this plan. Nil: it may still have another.
+	SavedAt *time.Time
+	// WaitingSince is when it changed without the device having confirmed it yet. Nil too before anything was sent.
+	WaitingSince *time.Time
+	// SendAt is when to send it next.
+	SendAt   *time.Time
+	Attempts int
+}
+
+// Run is when a schedule starts.
+type Run struct {
+	Slot     int
+	Name     string
+	StartsAt time.Time
+}
+
+// Next returns the next start of any schedule, or nil if there is none. ok is false when that isn't known, because the
+// device hasn't confirmed what it has.
+func (d *Device) Next(now time.Time) (next *Run, ok bool) {
+	if d.TimeZone == nil || slices.ContainsFunc(d.Schedules, func(s Schedule) bool { return s.SavedAt == nil }) {
+		return nil, false
+	}
+	local := now.In(location(*d.TimeZone))
+	for _, s := range d.Schedules {
+		if !s.IsActive || s.StartMinute == nil || len(s.Steps) == 0 {
+			continue
+		}
+		for day := range 9 { // a week and a day, and one more in case the clock change swallows a start
+			at := time.Date(local.Year(), local.Month(), local.Day()+day, *s.StartMinute/60, *s.StartMinute%60, 0, 0, local.Location())
+			if !at.After(now) || s.Days&(1<<at.Weekday()) == 0 || at.Hour()*60+at.Minute() != *s.StartMinute {
+				continue
+			}
+			if next == nil || at.Before(next.StartsAt) {
+				next = &Run{Slot: s.Slot, Name: s.Name, StartsAt: at}
+			}
+			break
+		}
+	}
+	return next, true
+}
+
+// location reads a POSIX time zone such as "GMT0BST,M3.5.0/1,M10.5.0", which is what the device has. Go only reads them
+// at the end of a time zone file, so this makes a file with nothing else in it. Like the device, it takes UTC for
+// anything it can't read.
+func location(posix string) *time.Location {
+	var file bytes.Buffer
+	header := func(types, letters uint32) {
+		file.WriteString("TZif2")
+		file.Write(make([]byte, 15))
+		_ = binary.Write(&file, binary.BigEndian, [6]uint32{4: types, 5: letters})
+	}
+	header(0, 0)
+	header(1, 4)
+	file.Write(make([]byte, 6)) // one type: no offset, no summer time, name at 0
+	file.WriteString("UTC\x00\n" + posix + "\n")
+	l, err := time.LoadLocationFromTZData("device", file.Bytes())
+	if err != nil {
+		return time.UTC
+	}
+	return l
+}

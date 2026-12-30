@@ -342,7 +342,9 @@ All device provisioning is performed through Bluetooth Low Energy.
 
 ### Provisioning Flow
 
-text Power Device       ↓ Press Status Button       ↓ BLE Pairing       ↓ Mobile App       ↓ Send WiFi Credentials       ↓ Connect to Network       ↓ Register with Backend       ↓ MQTT Connected 
+A new controller waits for setup as soon as it has power. One that was set up before does so after holding the status button for 10 seconds,
+which erases its settings. The phone app then gives it the Wi-Fi and its account: see
+[US-12](documentations/user-stories/US-12-add-controller.md).
 
 ---
 
@@ -551,13 +553,25 @@ bash cd firmware  idf.py build idf.py flash idf.py monitor
 
 ## [Backend](api)
 
-bash cd api  go run ./cmd/server 
+```bash
+cd api
+make up        # local services, needs Docker
+make migrate
+make run
+```
 
-## [Mobile](mobile)
+More in the [API README](api/README.md).
 
-bash cd mobile  yarn install
+## [Mobile](mobile) and [web](web)
 
-bash cd mobile  yarn install yarn start 
+```bash
+npm install
+npm run mobile
+npm run web
+npm run check  # types, lint and tests of all packages
+```
+
+More in the [mobile README](mobile/README.md) and the [web README](web/README.md).
 
 ---
 

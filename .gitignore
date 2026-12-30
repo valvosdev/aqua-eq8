@@ -4,6 +4,21 @@
 .DS_Store
 .vscode
 
+certs 
+
+# ----------- ESP-IDF Build Artifacts -----------
+build/
+sdkconfig
+sdkconfig.old
+sdkconfig.ci
+
+# ----------- Python Virtual Environments -----------
+.espressif/
+managed_components/
+dependencies.lock
+*gerber*
+*bom.xlsx*
+
 # Temporary files
 *.000
 *.bak
@@ -44,3 +59,19 @@ fp-info-cache
 
 # Local project settings
 *.kicad_prl
+
+# Claude Code, local only
+.claude/
+__pycache__/
+
+# Local settings
+.env
+
+# Mobile and web
+node_modules/
+dist/
+coverage/
+.expo/
+expo-env.d.ts
+/mobile/ios/
+/mobile/android/

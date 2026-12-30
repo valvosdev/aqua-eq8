@@ -1,0 +1,17 @@
+{
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": { "AQUA_PROFILE": "development" }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": { "AQUA_PROFILE": "preview", "EXPO_PUBLIC_API_URL": "https://api-dev.valvos.dev" }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": { "AQUA_PROFILE": "production", "EXPO_PUBLIC_API_URL": "https://api.valvos.dev" }
+    }
+  }
+}

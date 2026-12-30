@@ -1,0 +1,5 @@
+Your Aqua:eq8 password was changed
+
+It was changed with a code sent to this address. All other devices were signed out.
+
+Wasn't it you? Then someone can read your email. Secure your mailbox first, then choose "Forgot password?" in the app.

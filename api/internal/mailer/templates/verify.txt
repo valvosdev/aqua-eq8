@@ -1,0 +1,5 @@
+Your Aqua:eq8 code is {{.Code}}
+
+Enter it in the app to confirm your email. It works for {{.Minutes}} minutes.
+
+Didn't sign up? Ignore this email. Nobody can use the account without this code, so don't share it.

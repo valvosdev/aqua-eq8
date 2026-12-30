@@ -1,0 +1,5 @@
+Your Aqua:eq8 code is {{.Code}}
+
+Enter it in the app to choose a new password. It works for {{.Minutes}} minutes.
+
+Didn't ask for this? Ignore this email. Your password stays as it is as long as nobody gets this code, so don't share it.
