@@ -10,9 +10,9 @@ TARGET_DIR="$(cd "$TARGET_DIR" && pwd)"
 mkdir -p "$TARGET_DIR"
 
 IP="valvos.dev"
-SUBJECT_CA="/C=SE/ST=Bristol/L=Bristol/O=valvos/OU=CA/CN=$IP"
-SUBJECT_SERVER="/C=SE/ST=Bristol/L=Bristol/O=valvos/OU=Server/CN=$IP"
-SUBJECT_CLIENT="/C=SE/ST=Bristol/L=Bristol/O=valvos/OU=Client/CN=$IP"
+SUBJECT_CA="/O=valvos/OU=CA/CN=$IP"
+SUBJECT_SERVER="/O=valvos/OU=Server/CN=$IP"
+SUBJECT_CLIENT="/O=valvos/OU=Client/CN=$IP"
 
 function generate_CA () {
    echo "Generating CA: $SUBJECT_CA"

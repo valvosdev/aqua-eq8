@@ -224,7 +224,7 @@ void master_assigned_handler(uint8_t zone, void *ctx)
         // Assign basic default string bounds safely to prevent pointer corruption
         strcpy(current_conf.tenant_id, "0001000");
         strcpy(current_conf.device_id, "1001001");
-        strcpy(current_conf.mqtt_url, "mqtts://10.30.10.30:8883");
+        strcpy(current_conf.mqtt_url, "mqtts://broker.example.com:8883");
         current_conf.master_delay_sec = 5; // Default 5
     }
 
