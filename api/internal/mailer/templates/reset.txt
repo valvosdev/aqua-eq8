@@ -1,4 +1,4 @@
-Your Aqua:eq8 code is {{.Code}}
+Your Valvos code is {{.Code}}
 
 Enter it in the app to choose a new password. It works for {{.Minutes}} minutes.
 

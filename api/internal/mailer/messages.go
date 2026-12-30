@@ -19,17 +19,17 @@ var (
 // VerificationCode is the email that confirms an address. It doesn't greet by name: anyone can type any name and any
 // address into the sign-up form, and we would deliver their text to a stranger.
 func VerificationCode(to, code string, ttl time.Duration) (Message, error) {
-	return render(to, "Confirm your email for Aqua:eq8", "verify", codeData(code, ttl))
+	return render(to, "Confirm your email for Valvos", "verify", codeData(code, ttl))
 }
 
 // ResetCode is the email with which a forgotten password is replaced.
 func ResetCode(to, code string, ttl time.Duration) (Message, error) {
-	return render(to, "Reset your Aqua:eq8 password", "reset", codeData(code, ttl))
+	return render(to, "Reset your Valvos password", "reset", codeData(code, ttl))
 }
 
 // PasswordChanged tells the owner of an address, so that a change they didn't make doesn't go unnoticed.
 func PasswordChanged(to string) (Message, error) {
-	return render(to, "Your Aqua:eq8 password was changed", "changed", nil)
+	return render(to, "Your Valvos password was changed", "changed", nil)
 }
 
 func codeData(code string, ttl time.Duration) map[string]any {

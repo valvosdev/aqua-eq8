@@ -1,4 +1,4 @@
-# Aqua:eq8 mobile app
+# Valvos mobile app
 
 Expo SDK 58, for iOS and Android. Design: [clients](../documentations/architecture/clients.md).
 
@@ -34,9 +34,9 @@ The API must know the address of the broker as controllers reach it: `AQUA_DEVIC
 
 | Profile | App id | API |
 | --- | --- | --- |
-| `development` | `dev.valvos.aqua.dev` | The computer that serves the app, or `EXPO_PUBLIC_API_URL` |
-| `preview` | `dev.valvos.aqua.preview` | `https://api-dev.valvos.dev` |
-| `production` | `dev.valvos.aqua` | `https://api.valvos.dev` |
+| `development` | `dev.valvos.app.dev` | The computer that serves the app, or `EXPO_PUBLIC_API_URL` |
+| `preview` | `dev.valvos.app.preview` | `https://api-dev.valvos.dev` |
+| `production` | `dev.valvos.app` | `https://api.valvos.dev` |
 
 They are set in [`eas.json`](eas.json) and [`app.config.ts`](app.config.ts), and can be installed side by side.
 

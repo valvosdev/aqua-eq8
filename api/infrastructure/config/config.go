@@ -71,7 +71,7 @@ type (
 	mail struct {
 		Transport string `env:"AQUA_MAIL_TRANSPORT,required,notEmpty"` // brevo, smtp or console
 		From      string `env:"AQUA_MAIL_FROM"`
-		FromName  string `env:"AQUA_MAIL_FROM_NAME" envDefault:"Aqua:eq8"`
+		FromName  string `env:"AQUA_MAIL_FROM_NAME" envDefault:"Valvos"`
 		ReplyTo   string `env:"AQUA_MAIL_REPLY_TO"`
 
 		BrevoURL    string `env:"AQUA_BREVO_URL" envDefault:"https://api.brevo.com/v3"`

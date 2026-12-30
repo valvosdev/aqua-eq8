@@ -78,7 +78,8 @@ the phone, `MenuScreen` and `FormScreen` draw it from their `title`. `describeCo
 
 - The logo is two leaves and a drop: `brand/*.svg`. `python3 brand/build.py` draws the app icons, the splash logo and the phone's pictures
   from it; it needs macOS and Chrome. Don't edit those files by hand.
-- The brand on the screens is "valvos.dev". The app's own name stays "Aqua:eq8".
+- The brand on the screens is "valvos.dev". The apps and emails are called "Valvos": Aqua:eq8 is one
+  controller, and others will follow. Write "Aqua:eq8" only for that controller.
 - Colours, spacing and type sizes are in `packages/client/src/theme/tokens.ts`, for light and dark. A test checks their contrast.
 - A zone's picture follows from its name (`dashboard/zoneLook.ts`): "Front lawn" gets grass, "Roses" a flower. Unknown names get a sprout.
 - A state always has a picture and a word, and a zone that waters also gets a blue card.

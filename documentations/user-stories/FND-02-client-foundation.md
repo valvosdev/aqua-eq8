@@ -37,7 +37,7 @@ Out:
 - [x] npm workspaces, shared TypeScript and lint settings, Node version file
 - [x] `packages/client`: API client with typed errors, email and password rules, tests
 - [x] Expo app: Expo Router, theme, translations, development, preview and production profiles
-- [x] Decide the app id for iOS and Android: `dev.valvos.aqua`. It can't change after the first store release
+- [x] Decide the app id for iOS and Android: `dev.valvos.app`. It can't change after the first store release
 - [x] Vite app: React Router, theme, translations, address read from `/config.json`
 - [x] Shared colours, spacing and type sizes as one token file
 - [x] A test in each app that opens its start screen

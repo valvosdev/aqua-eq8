@@ -17,7 +17,7 @@ import (
 func brevoAt(url string) *brevo {
 	cfg := &config.Config{}
 	cfg.Mail.BrevoURL, cfg.Mail.BrevoAPIKey = url+"/", "the-key"
-	cfg.Mail.From, cfg.Mail.FromName, cfg.Mail.ReplyTo = "no-reply@x.dev", "Aqua:eq8", "hello@x.dev"
+	cfg.Mail.From, cfg.Mail.FromName, cfg.Mail.ReplyTo = "no-reply@x.dev", "Valvos", "hello@x.dev"
 	return newBrevo(cfg)
 }
 
@@ -35,7 +35,7 @@ func TestBrevoRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	body, _ := json.Marshal(got)
-	want := `{"htmlContent":"\u003cp\u003eH\u003c/p\u003e","replyTo":{"email":"hello@x.dev"},"sender":{"email":"no-reply@x.dev","name":"Aqua:eq8"},"subject":"S","textContent":"T","to":[{"email":"ana@example.com"}]}`
+	want := `{"htmlContent":"\u003cp\u003eH\u003c/p\u003e","replyTo":{"email":"hello@x.dev"},"sender":{"email":"no-reply@x.dev","name":"Valvos"},"subject":"S","textContent":"T","to":[{"email":"ana@example.com"}]}`
 	if key != "the-key" || path != "POST /smtp/email" || string(body) != want {
 		t.Errorf("%s %s\n%s", key, path, body)
 	}

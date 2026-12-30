@@ -3,9 +3,9 @@ import type { ExpoConfig } from "expo/config";
 // Development, preview and production can be installed side by side, so each has its own id. The production id can never
 // change after the first store release.
 const profiles = {
-  development: { name: "Aqua:eq8 Dev", id: "dev.valvos.aqua.dev", scheme: "aquaeq8-dev" },
-  preview: { name: "Aqua:eq8 Preview", id: "dev.valvos.aqua.preview", scheme: "aquaeq8-preview" },
-  production: { name: "Aqua:eq8", id: "dev.valvos.aqua", scheme: "aquaeq8" },
+  development: { name: "Valvos Dev", id: "dev.valvos.app.dev", scheme: "aquaeq8-dev" },
+  preview: { name: "Valvos Preview", id: "dev.valvos.app.preview", scheme: "aquaeq8-preview" },
+  production: { name: "Valvos", id: "dev.valvos.app", scheme: "aquaeq8" },
 };
 
 // Both are set per build profile in eas.json.
@@ -52,7 +52,7 @@ const config: ExpoConfig = {
       {
         transport: "ble",
         neverForLocation: true,
-        bluetoothAlwaysPermission: "Aqua:eq8 uses Bluetooth to find your controller and connect it to your Wi-Fi.",
+        bluetoothAlwaysPermission: "Valvos uses Bluetooth to find your controller and connect it to your Wi-Fi.",
       },
     ],
     [
