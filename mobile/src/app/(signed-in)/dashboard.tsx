@@ -68,6 +68,8 @@ function Top({ mode, onMode }: { mode?: DemoMode; onMode: (mode?: DemoMode) => v
 function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { session } = useAuth();
+  const router = useRouter();
   const say = (changes: ZoneChange[]) =>
     AccessibilityInfo.announceForAccessibility(
       changes.map(({ zone, status }) => t("zone.changed", { zone, status: t(`zone.status.${status}`) })).join(". "),
@@ -137,6 +139,9 @@ function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
                 {device.lastSeenAt && <Text bold>{t("dashboard.lastSeen", { when: formatWhen(t, device.lastSeenAt) })}</Text>}
                 <Text>{t("dashboard.offlineNote")}</Text>
               </Card>
+            )}
+            {session?.account.role !== "VIEWER" && (
+              <Button kind="link" label={t("zoneNames.open")} onPress={() => router.push("/zones")} />
             )}
             <Grid>
               {zones.map((zone) => (

@@ -55,6 +55,7 @@ Base path `/api/v1`. JSON in `snake_case`, times in UTC (RFC 3339), ids are UUID
 | `GET /devices`, `GET /devices/{id}` | Member | US-05 |
 | `POST /devices/{id}/zones/{n}/commands` | Owner, operator | US-05 |
 | `POST /devices/{id}/stop` | Owner, operator | US-05 |
+| `PATCH /devices/{id}/zones` | Owner, operator | US-11 |
 | `GET /commands/{id}` | Member | US-05 |
 | `PUT /devices/{id}/schedules/{slot}` | Owner, operator | US-09 |
 | `GET /stream` | Signed in | US-06 |

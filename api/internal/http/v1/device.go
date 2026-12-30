@@ -28,6 +28,7 @@ func (h *DeviceHandler) RegisterRoutes(groups http.RouterGroups) {
 	g.GET("/devices/:id", h.Get)
 	g.POST("/devices/:id/zones/:number/commands", h.Switch)
 	g.POST("/devices/:id/stop", h.StopAll)
+	g.PATCH("/devices/:id/zones", h.RenameZones)
 	g.PUT("/devices/:id/schedules/:slot", h.SetSchedule)
 	g.GET("/commands/:id", h.Command)
 }
@@ -91,6 +92,33 @@ func (h *DeviceHandler) StopAll(c *echo.Context) error {
 	}
 	cmd, err := h.service.StopAll(c.Request().Context(), who, id, key(c))
 	return accepted(c, cmd, err)
+}
+
+func (h *DeviceHandler) RenameZones(c *echo.Context) error {
+	who, id, err := callerAndID(c, watering.ErrDeviceNotFound)
+	if err != nil {
+		return err
+	}
+	var req struct {
+		Zones []struct {
+			Number int     `json:"number"`
+			Name   *string `json:"name"`
+		} `json:"zones"`
+	}
+	if err := c.Bind(&req); err != nil {
+		return err
+	}
+	names := map[int]string{}
+	for _, z := range req.Zones {
+		if z.Name != nil {
+			names[z.Number] = *z.Name
+		}
+	}
+	d, err := h.service.RenameZones(c.Request().Context(), who, id, names)
+	if err != nil {
+		return err
+	}
+	return c.JSON(nhttp.StatusOK, deviceBody(d))
 }
 
 func (h *DeviceHandler) SetSchedule(c *echo.Context) error {

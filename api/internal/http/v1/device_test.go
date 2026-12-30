@@ -68,6 +68,13 @@ func (g *garden) StopAll(_ context.Context, _ watering.Caller, _ uuid.UUID, key 
 	return g.answer("stop", 0, 0, key)
 }
 
+func (g *garden) RenameZones(_ context.Context, _ watering.Caller, _ uuid.UUID, names map[int]string) (*device.Device, error) {
+	if len(names) != 1 || names[3] != "Lawn" {
+		return nil, watering.ErrInvalidZoneName.With(map[string]any{"number": 3})
+	}
+	return g.device, nil
+}
+
 func (g *garden) SetSchedule(_ context.Context, _ watering.Caller, _ uuid.UUID, slot int, p device.Plan) (*device.Schedule, error) {
 	if slot > device.ScheduleCount {
 		return nil, watering.ErrScheduleNotFound
@@ -120,6 +127,8 @@ func TestDeviceEndpoints(t *testing.T) {
 		{"POST", path + "/zones/3/commands", `{"action":"ON","seconds":600}`, 400, "invalid_action", ""},
 		{"POST", path + "/zones/x/commands", `{"action":"off"}`, 404, "zone_not_found", ""},
 		{"POST", path + "/stop", ``, 202, "", "stop"},
+		{"PATCH", path + "/zones", `{"zones":[{"number":3,"name":"Lawn"},{"number":4}]}`, 200, "", ""},
+		{"PATCH", path + "/zones", `{"zones":[{"number":3,"name":"?"}]}`, 400, "invalid_zone_name", ""},
 		{"PUT", path + "/schedules/2", schedule, 200, "", ""},
 		{"PUT", path + "/schedules/x", schedule, 404, "schedule_not_found", ""},
 		{"PUT", path + "/schedules/5", schedule, 404, "schedule_not_found", ""},

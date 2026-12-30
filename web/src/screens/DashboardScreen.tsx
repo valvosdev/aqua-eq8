@@ -54,6 +54,7 @@ export function DashboardScreen() {
 
 function Garden({ source }: { source: DashboardSource }) {
   const { t } = useTranslation();
+  const { session } = useAuth();
   const [said, setSaid] = useState("");
   const say = (changes: ZoneChange[]) =>
     setSaid(changes.map(({ zone, status }) => t("zone.changed", { zone, status: t(`zone.status.${status}`) })).join(". "));
@@ -138,7 +139,14 @@ function Garden({ source }: { source: DashboardSource }) {
       )}
       <div className={hasAside ? "columns" : undefined}>
         <section aria-labelledby="zones">
-          <h2 id="zones">{t("dashboard.zones")}</h2>
+          <div className="topbar">
+            <h2 id="zones">{t("dashboard.zones")}</h2>
+            {session?.account.role !== "VIEWER" && (
+              <Link className="text-link" to="/zones">
+                {t("zoneNames.open")}
+              </Link>
+            )}
+          </div>
           <ul className="zones">
             {zones.map((zone) => (
               <ZoneTile
@@ -191,7 +199,7 @@ function ZoneTile({ zone, current, canStop, onStart, onStop }: TileProps) {
           {named && number} {zone.isMaster && <span className="badge">{t("zone.master")}</span>}
         </p>
       )}
-      <h3>{zone.name}</h3>
+      <h3 className="break">{zone.name}</h3>
       <p className="status">
         <span className="drop" aria-hidden="true" />
         {current || zone.state === "unknown" ? status : t("zone.lastKnown", { status })}

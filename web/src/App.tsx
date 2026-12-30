@@ -19,6 +19,7 @@ import { SchedulesScreen } from "./screens/SchedulesScreen";
 import { SignInScreen } from "./screens/SignInScreen";
 import { SignUpScreen } from "./screens/SignUpScreen";
 import { StartScreen } from "./screens/StartScreen";
+import { ZoneNamesScreen } from "./screens/ZoneNamesScreen";
 import { sessionStore } from "./sessionStore";
 
 export function App() {
@@ -76,6 +77,7 @@ function Routes({ config }: { config: AppConfig }) {
             element: <GardenRoutes />,
             children: [
               { path: "/dashboard", element: <DashboardScreen /> },
+              { path: "/zones", element: <ZoneNamesScreen /> },
               { path: "/schedules", element: <SchedulesScreen /> },
               { path: "/schedules/:slot", element: <ScheduleFormScreen /> },
             ],

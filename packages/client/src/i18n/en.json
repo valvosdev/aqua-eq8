@@ -100,7 +100,8 @@
     "schedule_pause_invalid": "Enter 0 to 3600 seconds.",
     "schedule_steps_missing": "Add at least one zone.",
     "schedule_minutes_invalid_one": "Enter whole minutes, at most {{count}}.",
-    "schedule_minutes_invalid_other": "Enter whole minutes, from 1 to {{count}}."
+    "schedule_minutes_invalid_other": "Enter whole minutes, from 1 to {{count}}.",
+    "invalid_zone_name": "Use at most 40 characters."
   },
   "signIn": {
     "title": "Sign in",
@@ -185,6 +186,14 @@
       "unknown": "State not reported"
     },
     "noEnd": "Started at the controller"
+  },
+  "zoneNames": {
+    "open": "Rename zones",
+    "title": "Zone names",
+    "intro": "Leave a field empty to call the zone by its number.",
+    "master": "Master valve",
+    "submit": "Save names",
+    "busy": "Saving…"
   },
   "schedules": {
     "title": "Schedules",

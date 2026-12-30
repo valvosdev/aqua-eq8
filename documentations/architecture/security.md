@@ -46,6 +46,7 @@ that for clearer messages, with the per-IP limit making bulk checks slow.
 | --- | --- | --- | --- |
 | See devices, zones, history | Yes | Yes | Yes |
 | Start and stop zones | Yes | Yes | No |
+| Rename zones | Yes | Yes | No |
 | Edit schedules | Yes | Yes | No |
 | Add or remove devices, change master valve | Yes | No | No |
 | Manage members | Yes | No | No |

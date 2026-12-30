@@ -71,3 +71,21 @@ test("switches one on, and clears another after asking", async () => {
   await buttons!.find(({ style }) => style === "destructive")!.onPress!();
   await waitFor(() => expect(screen.getAllByText("Not set up")).toHaveLength(3), slow);
 }, 20_000);
+
+test("renames zones, and an empty name goes back to the number", async () => {
+  await renderRouter("./src/app", { initialUrl: "/dashboard" });
+  await screen.findByText("Your garden");
+  await press("Normal");
+  await screen.findByText("Home garden");
+  await press("Rename zones");
+  await screen.findByLabelText("Zone 3", undefined, slow);
+  expect(screen.getByLabelText("Zone 3").props.value).toBe("Roses");
+  await type("Zone 3", "x".repeat(41));
+  await press("Save names");
+  expect(screen.getByText("Use at most 40 characters.")).toBeTruthy();
+  await type("Zone 3", "Tulips");
+  await type("Zone 4", "");
+  await press("Save names");
+  expect(await screen.findByRole("button", { name: "Start Tulips" }, slow)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Start Zone 4" })).toBeTruthy();
+}, 15_000);

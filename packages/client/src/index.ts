@@ -15,6 +15,7 @@ export { describeActivity, formatDuration } from "./dashboard/describeActivity";
 export { formatClock, formatControllerWhen, formatWhen, isElsewhere } from "./dashboard/when";
 export { describeDays, describePlan, findOverlap, isSetUp, totalSeconds, UNCONFIRMED_MS, WEEK, zoneName, type Overlap } from "./schedules/plan";
 export { maxMinutes, useScheduleForm, type FormStep, type ScheduleField } from "./schedules/useScheduleForm";
+export { useZoneNames } from "./zones/useZoneNames";
 export { useScheduleSwitch } from "./schedules/useScheduleSwitch";
 export { ForgotPasswordFlow, useForgotPassword } from "./forgotPassword/ForgotPasswordFlow";
 export {

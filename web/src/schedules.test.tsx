@@ -31,6 +31,14 @@ beforeEach(() => {
       server.opened++;
       return new Response(new ReadableStream({ start: (c) => void (server.stream = c) }), { headers: { "Content-Type": "text/event-stream" } });
     }
+    if (init?.method === "PATCH") {
+      const body = JSON.parse(init.body as string);
+      server.puts.push([url.replace("https://api.test/api/v1", ""), body]);
+      if (server.refuse) return json({ code: server.refuse, error: "", number: 3 }, 400);
+      const renamed = garden(all());
+      for (const { number, name } of body.zones) renamed.zones[number - 1]!.name = name || `Zone ${number}`;
+      return json(renamed);
+    }
     if (init?.method === "PUT") {
       const body = JSON.parse(init.body as string);
       server.puts.push([url.replace("https://api.test/api/v1", ""), body]);
@@ -177,4 +185,50 @@ test("a controller that never reported, an old server, and another time zone", a
   expect(screen.getByText("Controller's time")).toBeVisible();
   await send("device", garden(all(), { next_run: null }));
   expect(screen.getByText("Nothing scheduled")).toBeVisible();
+});
+
+test("renaming zones sends only what changed, and shows it at once", async () => {
+  const device = garden(all());
+  device.zones[1]!.name = "Roses";
+  await open("/dashboard", device);
+  await user.click(screen.getByRole("link", { name: "Rename zones" }));
+  expect(screen.getByLabelText("Zone 1")).toHaveAccessibleDescription("Master valve");
+  expect(screen.getByLabelText("Zone 2")).toHaveValue("Roses");
+  expect(screen.getByLabelText("Zone 3")).toHaveValue("");
+
+  await user.type(screen.getByLabelText("Zone 3"), "x".repeat(41));
+  await user.click(button("Save names"));
+  expect(screen.getByLabelText("Zone 3")).toHaveFocus();
+  expect(screen.getByLabelText("Zone 3")).toHaveAccessibleDescription("Use at most 40 characters.");
+  expect(server.puts).toEqual([]);
+
+  await user.clear(screen.getByLabelText("Zone 3"));
+  await user.type(screen.getByLabelText("Zone 3"), "Front lawn");
+  server.refuse = "invalid_zone_name";
+  await user.click(button("Save names"));
+  await waitFor(() => expect(screen.getByLabelText("Zone 3")).toHaveAccessibleDescription("Use at most 40 characters."));
+  server.refuse = "unexpected";
+  await user.click(button("Save names"));
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.getByLabelText("Zone 3")).toHaveValue("Front lawn");
+
+  server.refuse = undefined;
+  await user.clear(screen.getByLabelText("Zone 2"));
+  await user.click(button("Save names"));
+  expect(await screen.findByRole("heading", { name: "Front lawn" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Zone 2" })).toBeVisible();
+  expect(server.puts.at(-1)).toEqual(["/devices/d/zones", { zones: [{ number: 2, name: "" }, { number: 3, name: "Front lawn" }] }]);
+
+  await user.click(screen.getByRole("link", { name: "Rename zones" }));
+  const sent = server.puts.length;
+  await user.click(button("Save names"));
+  expect(await screen.findByRole("heading", { name: "Your garden" })).toBeVisible();
+  expect(server.puts).toHaveLength(sent); // nothing to change
+});
+
+test("a viewer isn't offered to rename zones", async () => {
+  role = "VIEWER";
+  await open("/zones", garden(all()));
+  expect(await screen.findByRole("heading", { name: "Your garden" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Rename zones" })).toBeNull();
 });

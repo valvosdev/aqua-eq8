@@ -48,6 +48,7 @@ are shared, so the two apps can't disagree about them.
 | Account, sign out | Yes | Yes | US-02, US-04 |
 | Add a device over BLE | Yes | No | Later |
 | Schedules | Yes | Yes | US-10 |
+| Zone names | Yes | Yes | US-11 |
 | Management functions | No | Yes | Later, to be specified |
 
 ## Session

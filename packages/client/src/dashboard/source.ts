@@ -93,6 +93,8 @@ export interface DashboardSource {
   startZone(zone: number, seconds: number): Promise<void>;
   stopZone(zone: number): Promise<void>;
   stopAll(): Promise<void>;
+  /** Names by zone number, all or none. An empty one goes back to the number. */
+  renameZones(names: Record<number, string>): Promise<void>;
   /** Replaces a schedule. It resolves once the server has it, which passes it on to the controller. */
   saveSchedule(slot: number, plan: Plan): Promise<void>;
 }

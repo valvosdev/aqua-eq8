@@ -163,6 +163,14 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
       const zone = find(number);
       await command(() => close(zone, Date.now()));
     },
+    renameZones: async (names) => {
+      await sleep(ANSWER_MS);
+      for (const zone of zones) {
+        const name = names[zone.number];
+        if (name !== undefined) zone.name = name.trim() || `Zone ${zone.number}`;
+      }
+      publish();
+    },
     saveSchedule: async (slot, next) => {
       await sleep(ANSWER_MS);
       const saved = Date.now();

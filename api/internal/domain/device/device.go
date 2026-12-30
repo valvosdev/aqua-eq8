@@ -14,6 +14,9 @@ import (
 // ZoneCount is how many zones a controller has. They are numbered from 1.
 const ZoneCount = 8
 
+// MaxZoneName is in characters.
+const MaxZoneName = 40
+
 type State string
 
 const (
@@ -89,6 +92,9 @@ type Zone struct {
 	CloseAt *time.Time
 }
 
+// DefaultZoneName is what a zone without a name of its own is called.
+func DefaultZoneName(number int) string { return fmt.Sprintf("Zone %d", number) }
+
 // New returns a device with all its zones. master is a zone number, or 0 for none.
 func New(accountID uuid.UUID, address Address, name string, master, masterDelaySeconds int) (*Device, error) {
 	for _, id := range []string{address.Tenant, address.Device} {
@@ -112,7 +118,7 @@ func New(accountID uuid.UUID, address Address, name string, master, masterDelayS
 	}
 	for n := 1; n <= ZoneCount; n++ {
 		d.Zones = append(d.Zones, Zone{
-			BaseEntity: domain.BaseEntity{ID: uuid.New()}, DeviceID: d.ID, Number: n, Name: fmt.Sprintf("Zone %d", n),
+			BaseEntity: domain.BaseEntity{ID: uuid.New()}, DeviceID: d.ID, Number: n, Name: DefaultZoneName(n),
 			State: Off, IsMaster: n == master, MaxSeconds: 3600,
 		})
 	}

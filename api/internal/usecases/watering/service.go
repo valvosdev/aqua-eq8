@@ -47,6 +47,7 @@ type Service interface {
 	Stop(ctx context.Context, who Caller, deviceID uuid.UUID, zone int, key string) (*device.Command, error)
 	// StopAll ends the running schedule and closes every zone.
 	StopAll(ctx context.Context, who Caller, deviceID uuid.UUID, key string) (*device.Command, error)
+	RenameZones(ctx context.Context, who Caller, deviceID uuid.UUID, names map[int]string) (*device.Device, error)
 	SetSchedule(ctx context.Context, who Caller, deviceID uuid.UUID, slot int, p device.Plan) (*device.Schedule, error)
 }
 

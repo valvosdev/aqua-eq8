@@ -155,6 +155,18 @@ export function createApiSource({ request, open }: Pick<SessionManager, "request
     startZone: (zone, seconds) => command(`/zones/${zone}/commands`, { action: "on", seconds }),
     stopZone: (zone) => command(`/zones/${zone}/commands`, { action: "off" }),
     stopAll: () => command("/stop"),
+    async renameZones(names) {
+      const device = devices?.[0];
+      if (!device) throw new ApiError("device_not_found", 404);
+      const zones = Object.entries(names).map(([number, name]) => ({ number: Number(number), name }));
+      const { zones: renamed } = toDevice(await request("PATCH", `/api/v1/devices/${device.id}/zones`, { zones }));
+      // Only the names: live updates may know a newer state.
+      const nameOf = (number: number) => renamed.find((zone) => zone.number === number)?.name;
+      devices = devices?.map((each) =>
+        each.id === device.id ? { ...each, zones: each.zones.map((zone) => ({ ...zone, name: nameOf(zone.number) ?? zone.name })) } : each,
+      );
+      publish();
+    },
     async saveSchedule(slot, plan) {
       const device = devices?.[0];
       if (!device) throw new ApiError("device_not_found", 404);
