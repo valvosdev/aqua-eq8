@@ -57,7 +57,7 @@ test("signs up, confirms and is signed in", async () => {
   expect(screen.getByLabelText("Code")).toHaveFocus();
   await userEvent.paste("123 456");
   await userEvent.click(button("Confirm email"));
-  expect(await screen.findByRole("heading", { name: "Your garden" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Home" })).toBeVisible();
   expect(calls[1]).toEqual({ path: "verify", body: { verification_token: "T1", code: "123456" } });
   expect(sessionStorage.length).toBe(0);
 });
@@ -155,7 +155,7 @@ test("two fast clicks send one request", async () => {
   await userEvent.dblClick(confirm);
   expect(confirm).toHaveAccessibleName("Confirming…");
   await act(async () => finish(session));
-  expect(await screen.findByRole("heading", { name: "Your garden" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Home" })).toBeVisible();
   expect(calls.filter((c) => c.path === "verify")).toHaveLength(1);
 });
 

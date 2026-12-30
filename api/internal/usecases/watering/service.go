@@ -60,6 +60,9 @@ type ServiceImpl struct {
 	lanes    *lanes
 }
 
+// nextRunCount is how many coming runs a device comes with.
+const nextRunCount = 3
+
 var _ Service = (*ServiceImpl)(nil)
 
 func NewService(store Store, gateway Gateway, notifier Notifier, logger *slog.Logger, now func() time.Time) *ServiceImpl {
@@ -68,10 +71,35 @@ func NewService(store Store, gateway Gateway, notifier Notifier, logger *slog.Lo
 
 func (s *ServiceImpl) Devices(ctx context.Context, who Caller) ([]device.Device, error) {
 	devices, err := s.store.Devices(ctx, who.AccountID)
-	for i := range devices {
-		devices[i].NextRun, devices[i].NextRunKnown = devices[i].Next(s.now())
+	if err != nil {
+		return nil, err
 	}
-	return devices, err
+	return devices, s.addOverview(ctx, devices)
+}
+
+// addOverview fills in what is next and how much was watered lately.
+func (s *ServiceImpl) addOverview(ctx context.Context, devices []device.Device) error {
+	if len(devices) == 0 {
+		return nil
+	}
+	now, ids := s.now(), make([]uuid.UUID, len(devices))
+	for i := range devices {
+		ids[i] = devices[i].ID
+	}
+	// A day more than needed: the first one starts by the device's clock.
+	runs, err := s.store.RunsSince(ctx, ids, now.AddDate(0, 0, -device.WaterDayCount-1))
+	if err != nil {
+		return err
+	}
+	of := map[uuid.UUID][]device.ZoneRun{}
+	for _, r := range runs {
+		of[r.DeviceID] = append(of[r.DeviceID], r)
+	}
+	for i := range devices {
+		d := &devices[i]
+		d.NextRuns, d.WaterDays = d.Next(now, nextRunCount), d.WaterPerDay(of[d.ID], now)
+	}
+	return nil
 }
 
 func (s *ServiceImpl) Device(ctx context.Context, who Caller, id uuid.UUID) (*device.Device, error) {
@@ -79,8 +107,8 @@ func (s *ServiceImpl) Device(ctx context.Context, who Caller, id uuid.UUID) (*de
 	if err != nil {
 		return nil, orNotFound(err, ErrDeviceNotFound)
 	}
-	d.NextRun, d.NextRunKnown = d.Next(s.now())
-	return d, nil
+	one := []device.Device{*d}
+	return &one[0], s.addOverview(ctx, one)
 }
 
 func (s *ServiceImpl) Command(ctx context.Context, who Caller, id uuid.UUID) (*device.Command, error) {

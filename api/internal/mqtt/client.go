@@ -30,6 +30,14 @@ type Options struct {
 	ClientID   string
 	// OnConnected, if set, runs on every connection, once messages can be sent and received.
 	OnConnected func()
+	// Will is what the broker publishes, retained, when this client is gone, for whatever reason. Only devices have one.
+	Will *Message
+}
+
+// Message is a payload for a topic.
+type Message struct {
+	Topic   string
+	Payload []byte
 }
 
 // Client is one connection to the broker. It connects in the background and again whenever the connection breaks.
@@ -46,7 +54,7 @@ func Connect(ctx context.Context, o Options, logger *slog.Logger, topics []strin
 		return nil, err
 	}
 	c := &Client{}
-	conn, err := autopaho.NewConnection(ctx, autopaho.ClientConfig{
+	settings := autopaho.ClientConfig{
 		ServerUrls: []*url.URL{{Scheme: "tls", Host: o.Address}},
 		TlsCfg:     tlsConfig,
 		KeepAlive:  15,
@@ -79,7 +87,13 @@ func Connect(ctx context.Context, o Options, logger *slog.Logger, topics []strin
 				return true, nil
 			}},
 		},
-	})
+	}
+	if o.Will != nil {
+		settings.WillMessage = &paho.WillMessage{Topic: o.Will.Topic, Payload: o.Will.Payload, QoS: qos, Retain: true}
+		// Without this, saying goodbye would drop the will.
+		settings.DisconnectPacketBuilder = func() *paho.Disconnect { return &paho.Disconnect{ReasonCode: 0x04} }
+	}
+	conn, err := autopaho.NewConnection(ctx, settings)
 	if err != nil {
 		return nil, err
 	}
@@ -113,12 +127,21 @@ func subscribe(ctx context.Context, conn *autopaho.ConnectionManager, topics []s
 // Connected says that messages can be sent, and that answers will be received.
 func (c *Client) Connected() bool { return c.connected.Load() }
 
-// Publish returns when the broker has the message. It fails at once without a connection. Messages are never retained.
+// Publish returns when the broker has the message. It fails at once without a connection. The broker doesn't keep it.
 func (c *Client) Publish(ctx context.Context, topic string, payload []byte) error {
+	return c.publish(ctx, &paho.Publish{Topic: topic, QoS: qos, Payload: payload})
+}
+
+// PublishRetained is for the state of a device only. A retained command would switch a valve again on every connection.
+func (c *Client) PublishRetained(ctx context.Context, topic string, payload []byte) error {
+	return c.publish(ctx, &paho.Publish{Topic: topic, QoS: qos, Payload: payload, Retain: true})
+}
+
+func (c *Client) publish(ctx context.Context, p *paho.Publish) error {
 	if !c.Connected() {
 		return errNotConnected
 	}
-	_, err := c.conn.Publish(ctx, &paho.Publish{Topic: topic, QoS: qos, Payload: payload})
+	_, err := c.conn.Publish(ctx, p)
 	return err
 }
 

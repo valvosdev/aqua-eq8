@@ -6,14 +6,14 @@ import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { bluetoothFinder } from "../../bluetoothFinder";
-import { Button } from "../../components/Button";
-import { Failure } from "../../components/Failure";
-import { Field } from "../../components/Field";
-import { FormScreen } from "../../components/FormScreen";
-import { Message } from "../../components/Message";
-import { Text } from "../../components/Text";
-import { useVisible } from "../../useVisible";
+import { bluetoothFinder } from "../../../bluetoothFinder";
+import { Button } from "../../../components/Button";
+import { Failure } from "../../../components/Failure";
+import { Field } from "../../../components/Field";
+import { FormScreen } from "../../../components/FormScreen";
+import { Message } from "../../../components/Message";
+import { Text } from "../../../components/Text";
+import { useVisible } from "../../../useVisible";
 
 /** Connects a controller to the Wi-Fi and to this account, over Bluetooth. */
 export default function SetupScreen() {
@@ -23,14 +23,11 @@ export default function SetupScreen() {
   const { source } = useGarden();
   const { snapshot, error, retry } = useSnapshot(source, useVisible());
   const [inPassword, setInPassword] = useState(false);
-  const back = () => router.dismissTo("/dashboard");
-  if (session && session.account.role !== "OWNER") return <Redirect href="/dashboard" />;
+  const back = () => router.dismissTo("/garden");
+  if (session && session.account.role !== "OWNER") return <Redirect href="/garden" />;
   return (
-    <FormScreen showEnd={inPassword}>
+    <FormScreen title={t("setup.title")} showEnd={inPassword}>
       <Button kind="link" label={t("common.back")} onPress={back} />
-      <Text size="xl" bold accessibilityRole="header">
-        {t("setup.title")}
-      </Text>
       {snapshot ? (
         <Steps source={source} device={snapshot.device} onPassword={setInPassword} onDone={back} />
       ) : error ? (

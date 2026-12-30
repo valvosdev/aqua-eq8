@@ -33,6 +33,7 @@ static zone_controller_handle_t s_attached_zones = NULL;
 static char *s_topic_zone_set = NULL;
 static char *s_topic_master_set = NULL;
 static char *s_topic_state = NULL;
+static char *s_topic_status = NULL;
 
 // Events wait here for their own task. They are reported while the zone lock is held, and the MQTT client keeps its own
 // lock while it handles a command that needs the zone lock. Publishing directly could therefore block both for good.
@@ -223,6 +224,9 @@ static void on_mqtt_event(void *handler_args, esp_event_base_t base, int32_t eve
     {
     case MQTT_EVENT_CONNECTED:
         ESP_LOGI(TAG, "Cloud bridge established. Syncing routing tables...");
+        // Retained, so that whoever asks later knows it too. The broker replaces it with the last will when we are gone.
+        if (s_topic_status && esp_mqtt_client_publish(client, s_topic_status, "{\"online\":true}", 0, 1, 1) < 0)
+            ESP_LOGE(TAG, "Not reported as online.");
 
         if (s_topic_zone_set && s_topic_master_set)
         {
@@ -279,6 +283,8 @@ static void remove_client(void)
     s_topic_master_set = NULL;
     free(s_topic_state);
     s_topic_state = NULL;
+    free(s_topic_status);
+    s_topic_status = NULL;
 }
 
 esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controller_handle_t zone_engine)
@@ -292,6 +298,8 @@ esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controll
     asprintf(&s_topic_zone_set, "tenant/%s/device/%s/zone/+/set", config->tenant_id, config->device_id);
     asprintf(&s_topic_master_set, "tenant/%s/device/%s/master/set", config->tenant_id, config->device_id);
     asprintf(&s_topic_state, "tenant/%s/device/%s/state", config->tenant_id, config->device_id);
+    if (asprintf(&s_topic_status, "tenant/%s/device/%s/status", config->tenant_id, config->device_id) < 0)
+        s_topic_status = NULL;
 
     // FIX: Dynamically generate a clear, human-readable Client ID for Kubernetes logging
     char dynamic_client_id[128];
@@ -320,7 +328,15 @@ esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controll
                 .key_len = client_key_len,
             },
         },
-        .session.keepalive = 15,
+        .session = {
+            .keepalive = 15,
+            .last_will = {
+                .topic = s_topic_status,
+                .msg = "{\"online\":false}",
+                .qos = 1,
+                .retain = 1,
+            },
+        },
         .network.reconnect_timeout_ms = 10000,
     };
 
@@ -329,6 +345,7 @@ esp_err_t device_mqtt_start(const device_runtime_config_t *config, zone_controll
         free(s_topic_zone_set); s_topic_zone_set = NULL;
         free(s_topic_master_set); s_topic_master_set = NULL;
         free(s_topic_state); s_topic_state = NULL;
+        free(s_topic_status); s_topic_status = NULL;
         return ESP_ERR_NO_MEM;
     }
 

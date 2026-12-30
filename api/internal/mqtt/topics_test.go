@@ -34,6 +34,23 @@ func TestParseState(t *testing.T) {
 	}
 }
 
+func TestParseStatus(t *testing.T) {
+	const topic = "tenant/T/device/D/status"
+	for payload, want := range map[string]bool{`{"online":true,"firmware":"1"}`: true, `{"online":false}`: false} {
+		if e, ok := parseStatus(topic, []byte(payload)); !ok || e.Kind != watering.StatusReported || e.Online != want || e.From != (device.Address{Tenant: "T", Device: "D"}) {
+			t.Errorf("%s: %+v %v", payload, e, ok)
+		}
+	}
+	for _, payload := range []string{``, `{}`, `{"online":null}`, `offline`} { // empty: someone removed the retained message
+		if _, ok := parseStatus(topic, []byte(payload)); ok {
+			t.Errorf("%q was accepted", payload)
+		}
+	}
+	if _, ok := parseStatus("tenant/T/device/D/state", []byte(`{"online":true}`)); ok {
+		t.Error("another topic was accepted")
+	}
+}
+
 func TestParseSchedule(t *testing.T) {
 	const topic = "tenant/T/device/D/state/schedule/1"
 	const good = `{"why":"connect","tz":"GMT0","name":"Lawn","is_active":true,"has_time":true,"hour":6,"minute":30,"days":2,"interval":20,"steps":[{"zone":3,"time":600}]}`

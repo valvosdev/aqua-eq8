@@ -33,7 +33,7 @@ afterEach(() => jest.restoreAllMocks());
 
 async function open(mode: string) {
   await renderRouter("./src/app", { initialUrl: "/dashboard" });
-  await screen.findByText("Your garden");
+  await screen.findByRole("header", { name: "Home" });
   await press(mode);
 }
 
@@ -68,7 +68,7 @@ test("adds a controller, with a wrong PIN and a wrong Wi-Fi password on the way"
 
   await screen.findByText("Almost there", undefined, slow);
   await fireEvent.press(await screen.findByRole("button", { name: "Show my garden" }, slow));
-  await waitFor(() => expect(screen.getByText("Home garden")).toBeTruthy(), slow);
+  await waitFor(() => expect(screen.getByRole("header", { name: "Home garden" })).toBeTruthy(), slow);
 
   const all = JSON.stringify(left);
   expect(all).toContain("R1"); // the check below does see what is stored
@@ -78,6 +78,7 @@ test("adds a controller, with a wrong PIN and a wrong Wi-Fi password on the way"
 
 test("sets up the same controller again, and doesn't ask for a name", async () => {
   await open("Normal");
+  await fireEvent.press(screen.getByRole("tab", { name: "Garden" }));
   await fireEvent.press(await screen.findByRole("button", { name: "Set up again" }, slow));
   await screen.findByText(/Zone names and schedules stay/, undefined, slow);
   await press("Search for controllers");

@@ -1,6 +1,7 @@
 package device
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -44,12 +45,12 @@ func TestNext(t *testing.T) {
 		for i, p := range tc.plans {
 			d.Schedules = append(d.Schedules, Schedule{Slot: i + 1, Plan: p, SavedAt: &saved})
 		}
-		next, ok := d.Next(utc(tc.now))
-		if !ok || (next == nil) != (tc.want == "") || next != nil && !next.StartsAt.Equal(utc(tc.want)) {
-			t.Errorf("%s: %+v %v, want %s", name, next, ok, tc.want)
+		next := d.Next(utc(tc.now), 1)
+		if next == nil || (len(next) == 0) != (tc.want == "") || len(next) > 0 && !next[0].StartsAt.Equal(utc(tc.want)) {
+			t.Errorf("%s: %+v, want %s", name, next, tc.want)
 		}
 		d.Schedules[0].SavedAt = nil
-		if _, ok := d.Next(utc(tc.now)); ok {
+		if d.Next(utc(tc.now), 1) != nil {
 			t.Errorf("%s: known although the device hasn't confirmed", name)
 		}
 	}
@@ -57,7 +58,23 @@ func TestNext(t *testing.T) {
 	if err != nil || len(d.Schedules) != ScheduleCount {
 		t.Fatalf("%+v %v", d, err)
 	}
-	if _, ok := d.Next(time.Now()); ok {
+	if d.Next(time.Now(), 1) != nil {
 		t.Error("known for a device that never reported")
+	}
+}
+
+func TestNextOfSeveralSchedules(t *testing.T) {
+	zone, saved, early, late := "UTC0", time.Now(), 6*60, 20*60
+	steps := []Step{{2, 60}}
+	d := &Device{TimeZone: &zone, Schedules: []Schedule{
+		{Slot: 1, SavedAt: &saved, Plan: Plan{IsActive: true, StartMinute: &late, Days: EveryDay, Steps: steps}},
+		{Slot: 2, SavedAt: &saved, Plan: Plan{IsActive: true, StartMinute: &early, Days: 1 << time.Wednesday, Steps: steps}},
+	}}
+	got := ""
+	for _, r := range d.Next(time.Date(2027, 6, 1, 12, 0, 0, 0, time.UTC), 3) { // a Tuesday
+		got += fmt.Sprintf("%d %s, ", r.Slot, r.StartsAt.Format("2 15:04"))
+	}
+	if want := "1 1 20:00, 2 2 06:00, 1 2 20:00, "; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

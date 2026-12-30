@@ -20,7 +20,11 @@ test("eight zones, all off, with a next run and activity", async () => {
   expect(seen.now!.zones.map((zone) => [zone.number, zone.state, zone.isMaster])).toEqual(
     [1, 2, 3, 4, 5, 6, 7, 8].map((number) => [number, "off", number === 1]),
   );
-  expect(Date.parse(seen.now!.nextRun!.startsAt)).toBeGreaterThan(Date.now());
+  const starts = seen.now!.nextRuns!.map(({ startsAt }) => Date.parse(startsAt));
+  expect(starts).toHaveLength(3);
+  expect(starts[0]).toBeGreaterThan(Date.now());
+  expect(starts).toEqual([...starts].sort());
+  expect(seen.now!.waterDays).toHaveLength(7);
   expect(seen.now!.activity![0]).toMatchObject({ zoneNumber: 3, source: "button", endedAt: expect.any(String) });
 });
 

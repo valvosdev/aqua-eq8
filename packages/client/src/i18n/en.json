@@ -152,14 +152,34 @@
     "submit": "Save new password",
     "busy": "Saving…"
   },
+  "menu": {
+    "label": "Main menu",
+    "home": "Home",
+    "garden": "Garden",
+    "schedule": "Schedule",
+    "profile": "Profile"
+  },
+  "controllers": {
+    "none": "No controllers yet",
+    "online": "{{online}}/{{all}} online",
+    "planned": "{{text}} · watering planned",
+    "failed": "Status not known",
+    "unknown_one": "{{count}} controller, not known if online",
+    "unknown_other": "{{count}} controllers, not known if online"
+  },
+  "garden": {
+    "title": "Garden",
+    "zones_one": "{{count}} zone",
+    "zones_other": "{{count}} zones"
+  },
   "account": {
-    "title": "Account",
+    "title": "Profile",
     "signedInAs": "You're logged in as {{email}}.",
     "signOut": "Log out",
     "signingOut": "Logging out…"
   },
   "dashboard": {
-    "title": "Your garden",
+    "title": "Home",
     "loading": "Loading your garden…",
     "online": "Controller online",
     "offline": "Controller offline",
@@ -171,8 +191,14 @@
     "stopAll": "Stop all",
     "stoppingAll": "Stopping…",
     "zones": "Zones",
-    "next": "Next: {{when}}",
+    "upcoming": "Coming up",
     "noNextRun": "Nothing scheduled",
+    "runDetail": "{{when}} · {{duration}}",
+    "water": "Watering, last 7 days",
+    "waterMinutes": "Minutes per day, all zones together",
+    "waterDay": "{{day}}: {{duration}}",
+    "noWater": "No watering yet",
+    "today": "Today",
     "activity": "Recent activity",
     "noActivity": "Nothing yet",
     "live": "Live",
@@ -277,8 +303,6 @@
     "isOff": "Switched off"
   },
   "scheduleForm": {
-    "newTitle": "Set up schedule {{slot}}",
-    "title": "Change schedule {{slot}}",
     "name": "Name",
     "nameHint": "For example: Front lawn",
     "startTime": "Start time",
@@ -364,6 +388,7 @@
     "modes": {
       "off": "Real data",
       "normal": "Normal",
+      "partly": "One of two offline",
       "offline": "Offline",
       "failing": "No answer",
       "empty": "No controller",

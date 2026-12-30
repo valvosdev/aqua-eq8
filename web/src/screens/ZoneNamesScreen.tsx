@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate } from "react-router";
 import { Field } from "../components/Field";
 import { Message } from "../components/Message";
+import { TopBar } from "../components/TopBar";
 import { useVisible } from "../useVisible";
 
 /** The names of all zones. */
@@ -12,27 +13,29 @@ export function ZoneNamesScreen() {
   const { session } = useAuth();
   const { source } = useGarden();
   const { snapshot, error, retry } = useSnapshot(source, useVisible());
-  if (session?.account.role === "VIEWER" || (snapshot && !snapshot.device)) return <Navigate to="/dashboard" replace />;
+  if (session?.account.role === "VIEWER" || (snapshot && !snapshot.device)) return <Navigate to="/garden" replace />;
   return (
-    <main className="page">
-      <Link className="text-link" to="/dashboard">
-        {t("common.back")}
-      </Link>
-      <h1>{t("zoneNames.title")}</h1>
-      {snapshot ? (
-        <Form zones={snapshot.zones} source={source} />
-      ) : error ? (
-        <Message
-          title={t("dashboard.failedTitle")}
-          body={errorText(t, error)}
-          action={{ label: t("connection.retry"), busy: false, run: retry }}
-        />
-      ) : (
-        <p role="status" className="muted late">
-          {t("dashboard.loading")}
-        </p>
-      )}
-    </main>
+    <>
+      <TopBar title={t("zoneNames.title")} />
+      <main className="page">
+        <Link className="text-link" to="/garden">
+          {t("common.back")}
+        </Link>
+        {snapshot ? (
+          <Form zones={snapshot.zones} source={source} />
+        ) : error ? (
+          <Message
+            title={t("dashboard.failedTitle")}
+            body={errorText(t, error)}
+            action={{ label: t("connection.retry"), busy: false, run: retry }}
+          />
+        ) : (
+          <p role="status" className="muted late">
+            {t("dashboard.loading")}
+          </p>
+        )}
+      </main>
+    </>
   );
 }
 
@@ -45,7 +48,7 @@ function Form({ zones, source }: { zones: Zone[]; source: DashboardSource }) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     const result = await form.submit();
-    if (result === "saved") void navigate("/dashboard");
+    if (result === "saved") void navigate("/garden");
     else if (result) inputs.current[result]?.focus();
   }
 

@@ -90,7 +90,7 @@ What the user sees at each point:
 
 Commands are **never retained or queued for an offline device**. A valve must not open an hour later because a message waited.
 
-The "waiting" state, acknowledgements and "offline" need [firmware additions](mqtt-contract.md#v1-additions). Until then, the API
+The "waiting" state, acknowledgements and refusing with `device_offline` need [firmware additions](mqtt-contract.md#v1-additions). Until then, the API
 confirms a command only from the `zone_on` and `zone_off` events, allows for the master delay in its timeout, and a command to a
 device that is off ends as `no_answer`.
 

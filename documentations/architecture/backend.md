@@ -91,7 +91,7 @@ erDiagram
 | `accounts` | `name`, `timezone` |
 | `account_members` | `account_id`, `user_id`, `role` (`OWNER`, `OPERATOR`, `VIEWER`); unique per pair |
 | `refresh_tokens` | `user_id`, `family_id`, `token_hash`, `expires_at`, `used_at`, `revoked_at` |
-| `devices` | `account_id`, `mqtt_tenant_id`, `mqtt_device_id`, `name`, `master_delay_seconds`, `last_seen_at`, `time_zone` (POSIX, as reported); 🟣 `firmware`, `online`, `config_version` |
+| `devices` | `account_id`, `mqtt_tenant_id`, `mqtt_device_id`, `name`, `master_delay_seconds`, `last_seen_at`, `time_zone` (POSIX, as reported), `online` (null if the firmware doesn't report it); 🟣 `firmware`, `config_version` |
 | `zones` | `device_id`, `number` (1–8), `name`, `state`, `reported_at`, `is_master`, `max_seconds`, `ends_at`, `close_at` |
 | `schedules` | `device_id`, `slot` (1–4), `name`, `is_active`, `start_minute`, `days` (bits, lowest is Sunday), `pause_seconds`, `steps` (JSON), `saved_at`, `waiting_since`, `send_at`, `attempts`; always four per device |
 | `commands` | `device_id`, `user_id`, `kind`, `zone_number`, `seconds`, `status`, `reason`, `idempotency_key`, `expires_at`, `settled_at` |
@@ -143,7 +143,7 @@ The database holds what the user wants, the controller runs what it has. The sam
 - Nothing is sent just because the rows exist. The first report makes the API send every slot that isn't confirmed yet, which clears old
   schedules.
 
-The next run is computed here, from the time zone the device reports, and only once all four slots are confirmed.
+The next runs are computed here, from the time zone the device reports, and only once all four slots are confirmed.
 
 🟣 Before a second replica sends commands: a short Redis lock per device around save and publish, so two replicas can't swap two
 commands, and `seq` from firmware contract v1, so an older report can't overwrite a newer one.

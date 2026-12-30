@@ -35,7 +35,7 @@ Out:
 6. **Done.** Given the Wi-Fi is right, then I am told once the server has heard from the controller, normally within 60 seconds, and
    its dashboard opens. If nothing is heard within 2 minutes, I am told what to check.
 7. **Wi-Fi details aren't kept.** Neither the name nor the password of my Wi-Fi is stored by the app or sent to our server. See below.
-8. **Again.** Given my account has a controller, when I choose "Set up again" on the dashboard, then the same steps connect it, and zone
+8. **Again.** Given my account has a controller, when I choose "Set up again" on the Garden page, then the same steps connect it, and zone
    names, schedules, master valve and history are as before.
 9. **Interrupted.** Given setup stops halfway, when I start again, then it continues with the same controller and doesn't add a second.
 10. **Bluetooth off or not allowed.** Then I am told which of the two, and what to do.

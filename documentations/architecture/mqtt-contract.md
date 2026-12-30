@@ -23,7 +23,7 @@ are given to it [during setup](../user-stories/US-12-add-controller.md#what-the-
 | Reconnect | 10 s |
 | Starts | Only after the first clock sync (SNTP) |
 | Server name check | Switched off in the firmware |
-| Last will | None |
+| Last will | `{"online":false}` to `status`, retained. Firmware before December 2026 has none |
 
 ## Today: to the device 🟢
 
@@ -77,10 +77,17 @@ Everything is sent with QoS 1 and not retained. `state` carries events:
 | `why` | `connect`: sent for all four slots on every connection. `set`: the answer to `schedule/{n}/set`, also when that was refused |
 | `tz` | The time zone the device uses, as a POSIX string. Empty means UTC |
 
+### `status`
+
+Retained. `{"online":true}` on every connection. The broker publishes the last will, `{"online":false}`, when the device is gone without
+a word, about 25 s after it lost its power or Wi-Fi. The API subscribes to it without `$share`, because the broker repeats retained
+messages only to ordinary subscriptions.
+
 ## Behaviour the API must handle 🟢
 
 - **No snapshot.** After a restart, the API can't ask which valves are open.
-- **No online or offline message.** The API can't tell a quiet device from a dead one.
+- **Older firmware sends no `status`.** Then the API can't tell a quiet device from a dead one, and `online` is `null`.
+- **`status` can be old after the broker itself was down**, until the device connects again.
 - **The master delay is silent.** With a master set, nothing arrives for 5 s after an "on".
 - **Repeating "on" closes the valve.** With a master and a delay, "on" for an open zone closes it, waits, and reopens it. The API
   must not resend "on" to a zone that is already on.
@@ -97,7 +104,7 @@ Everything is sent with QoS 1 and not retained. `state` carries events:
 
 ## v1 additions
 
-All 🟣. They add to the topics above, so a device on today's firmware keeps working.
+All 🟣, except `status` without `firmware`, which is [there](#status). They add to the topics above, so a device on today's firmware keeps working.
 
 ### To the device
 
@@ -115,7 +122,7 @@ All 🟣. They add to the topics above, so a device on today's firmware keeps wo
 
 | Topic | Retained | Payload |
 | --- | --- | --- |
-| `status` | Yes | `{"online":true,"firmware":"1.1.0"}`; the last will publishes `{"online":false}` |
+| `status` | Yes | `{"online":true,"firmware":"1.1.0"}`: adds the version |
 | `snapshot` | Yes | Whole state, below: on connect, on change and on request |
 | `ack` | No | `{"id":"<uuid>","result":"accepted"}` or `{"id":"<uuid>","result":"rejected","reason":"busy"}` |
 | `telemetry` | No | `{"uptime":86400,"wifi_rssi":-62,"free_heap":124832}` every 60 s |

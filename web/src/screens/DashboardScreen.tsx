@@ -1,17 +1,18 @@
 import {
-  DEFAULT_DURATION_MINUTES, DEMO_MODES, DURATIONS_MINUTES, describeActivity, errorText, formatControllerWhen, formatTimeLeft, formatWhen,
+  DEFAULT_DURATION_MINUTES, DEMO_MODES, DURATIONS_MINUTES, describeActivity, describeRun, errorText, formatTimeLeft, formatWhen,
   isElsewhere, stateIcon, statusText, useAuth, useCountdown, useDashboard, useGarden, zoneIcon,
-  type DashboardSnapshot, type DashboardSource, type DemoMode, type ZoneChange, type ZoneView,
+  type DashboardSnapshot, type DashboardSource, type DemoMode, type NextRun, type Schedule, type ZoneChange, type ZoneView,
 } from "@aqua-eq8/client";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
-import { Mark } from "../components/Brand";
 import { Icon } from "../components/Icon";
 import { Message } from "../components/Message";
+import { NoController } from "../components/NoController";
+import { TopBar } from "../components/TopBar";
+import { WaterChart } from "../components/WaterChart";
 import { useVisible } from "../useVisible";
 
-/** Where signed-in users land. Development builds can show made-up data instead of the real garden. */
+/** Home: where signed-in users land. Development builds can show made-up data instead of the real garden. */
 export function DashboardScreen() {
   const { t } = useTranslation();
   const { source, demo: mode, setDemo: setMode } = useGarden();
@@ -36,64 +37,41 @@ export function DashboardScreen() {
     </div>
   );
   return (
-    <main className="page wide">
-      <Garden key={mode ?? "real"} source={source} demo={demo} />
-    </main>
+    <>
+      <TopBar title={t("dashboard.title")} />
+      <main className="page wide">
+        <Garden key={mode ?? "real"} source={source} demo={demo} />
+      </main>
+    </>
   );
 }
 
-/** The controller and how it is doing. */
-function Header({ snapshot, current }: { snapshot?: DashboardSnapshot; current: boolean }) {
+/** The next runs of the schedules. */
+function Upcoming({ runs, schedules }: { runs: NextRun[]; schedules?: Schedule[] }) {
   const { t } = useTranslation();
-  const device = snapshot?.device;
   return (
-    <header className="topbar device">
-      <Mark />
-      <div className="names">
-        <h1>
-          <span className="break">{device?.name ?? t("dashboard.title")}</span>
-          {device && <span className={current ? "dot on" : "dot"} aria-hidden="true" />}
-        </h1>
-        {device && (
-          <p className="muted small">
-            {device.online === false
-              ? t("dashboard.offline")
-              : !snapshot.live
-                ? t("dashboard.stale", { when: formatWhen(t, snapshot.updatedAt) })
-                : device.online
-                  ? t("dashboard.online")
-                  : t("dashboard.live")}
-          </p>
-        )}
-      </div>
-      <nav className="links">
-        <Link className="text-link" to="/schedules">
-          {t("schedules.title")}
-        </Link>
-        <Link className="text-link" to="/account">
-          {t("account.title")}
-        </Link>
-      </nav>
-    </header>
-  );
-}
-
-function Next({ nextRun }: { nextRun: DashboardSnapshot["nextRun"] }) {
-  const { t } = useTranslation();
-  if (nextRun === undefined) return null;
-  return (
-    <p className="next small">
-      {nextRun
-        ? `${t("dashboard.next", { when: formatControllerWhen(t, nextRun.startsAt, nextRun.utcOffsetSeconds) })} · ${nextRun.scheduleName}`
-        : t("dashboard.noNextRun")}
-      {nextRun && isElsewhere(nextRun) && <span className="muted">{` (${t("dashboard.controllerTime")})`}</span>}
-    </p>
+    <section className="card">
+      <h2>{t("dashboard.upcoming")}</h2>
+      {runs.length === 0 && <p className="muted">{t("dashboard.noNextRun")}</p>}
+      <ul className="upcoming">
+        {runs.map((run) => {
+          const { title, detail } = describeRun(t, run, schedules);
+          return (
+            <li key={`${run.slot} ${run.startsAt}`}>
+              <span className="break">{title}</span>
+              <br />
+              <span className="muted small">{detail}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {runs.some(isElsewhere) && <p className="muted small">{t("dashboard.controllerTime")}</p>}
+    </section>
   );
 }
 
 function Garden({ source, demo }: { source: DashboardSource; demo: ReactNode }) {
   const { t } = useTranslation();
-  const { session } = useAuth();
   const [said, setSaid] = useState("");
   const say = (changes: ZoneChange[]) =>
     setSaid(changes.map(({ zone, status }) => t("zone.changed", { zone, status: t(`zone.status.${status}`) })).join(". "));
@@ -104,7 +82,6 @@ function Garden({ source, demo }: { source: DashboardSource; demo: ReactNode }) 
   if (error) {
     return (
       <>
-        <Header current={false} />
         <Message
           title={t("dashboard.failedTitle")}
           body={errorText(t, error)}
@@ -117,7 +94,6 @@ function Garden({ source, demo }: { source: DashboardSource; demo: ReactNode }) 
   if (!snapshot) {
     return (
       <>
-        <Header current={false} />
         <Placeholders />
         {demo}
       </>
@@ -126,11 +102,7 @@ function Garden({ source, demo }: { source: DashboardSource; demo: ReactNode }) 
   if (!snapshot.device) {
     return (
       <>
-        <Header current={false} />
-        <section className="message">
-          <h2>{t("dashboard.emptyTitle")}</h2>
-          <p>{t(session?.account.role === "OWNER" ? "dashboard.emptyBodyWeb" : "dashboard.emptyBodyMember")}</p>
-        </section>
+        <NoController />
         {demo}
       </>
     );
@@ -142,10 +114,8 @@ function Garden({ source, demo }: { source: DashboardSource; demo: ReactNode }) 
       <p role="status" className="sr-only">
         {said}
       </p>
-      <Header snapshot={snapshot} current={current} />
-      <Next nextRun={snapshot.nextRun} />
-      {/* A controller that doesn't say whether it is online: then its last report is all there is to know. */}
-      {online === null && (
+      {/* While online there is nothing to add. Otherwise: why starting must wait, or the last report if that is all there is to know. */}
+      {(online === null || (online && !snapshot.live)) && (
         <p className="muted small" id={snapshot.live ? undefined : "why-not"}>
           {!snapshot.live
             ? t("dashboard.staleNote")
@@ -164,16 +134,10 @@ function Garden({ source, demo }: { source: DashboardSource; demo: ReactNode }) 
           <p>{t("dashboard.offlineNote")}</p>
         </section>
       )}
+      {snapshot.nextRuns && <Upcoming runs={snapshot.nextRuns} schedules={snapshot.schedules} />}
       <div className={snapshot.activity ? "columns" : undefined}>
         <section aria-labelledby="zones">
-          <div className="topbar">
-            <h2 id="zones">{t("dashboard.zones")}</h2>
-            {session?.account.role !== "VIEWER" && (
-              <Link className="text-link" to="/zones">
-                {t("zoneNames.open")}
-              </Link>
-            )}
-          </div>
+          <h2 id="zones">{t("dashboard.zones")}</h2>
           <ul className="zones">
             {zones.map((zone) => (
               <ZoneTile
@@ -187,7 +151,10 @@ function Garden({ source, demo }: { source: DashboardSource; demo: ReactNode }) 
             ))}
           </ul>
         </section>
-        {snapshot.activity && <Activity snapshot={snapshot} />}
+        <div className="aside">
+          {snapshot.waterDays && <WaterChart days={snapshot.waterDays} />}
+          {snapshot.activity && <Activity snapshot={snapshot} />}
+        </div>
       </div>
       {demo}
       {/* Stays on screen, so that the water can always be stopped. */}
@@ -275,7 +242,7 @@ function Activity({ snapshot: { activity = [], zones } }: { snapshot: DashboardS
   const { t } = useTranslation();
   const { session } = useAuth();
   return (
-    <section className="card aside">
+    <section className="card">
       <h2>{t("dashboard.activity")}</h2>
       {activity.length === 0 && <p className="muted">{t("dashboard.noActivity")}</p>}
       <ul className="activity">
@@ -356,7 +323,9 @@ function Placeholders() {
               <li key={i} className="zone placeholder" />
             ))}
           </ul>
-          <div className="card aside placeholder" style={{ height: "16rem" }} />
+          <div className="aside">
+            <div className="card placeholder" style={{ height: "16rem" }} />
+          </div>
         </div>
       </div>
     </>

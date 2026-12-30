@@ -61,7 +61,7 @@ It answers `200` with the schedule, which also has `slot` and `status` (`waiting
 "next_run": { "slot": 1, "name": "Lawn", "starts_at": "2027-04-05T05:30:00Z" }
 ```
 
-`next_run` is `null` if nothing will start, and missing if that isn't known.
+`next_run` is `null` if nothing will start, and missing if that isn't known. [US-13](US-13-main-menu.md) replaced it with `next_runs`.
 
 | Code | Status | When |
 | --- | --- | --- |

@@ -10,6 +10,7 @@ const session = {
   user: { id: "u", name: "Ana Pop", email: "ana@example.com" }, account: { id: "a", name: "Ana Pop", role: "OWNER" },
 };
 const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
+const tab = (name: string) => fireEvent.press(screen.getByRole("tab", { name }));
 const type = (label: string, text: string) => fireEvent.changeText(screen.getByLabelText(label), text);
 const slow = { timeout: 5_000 }; // the demo's own delays
 
@@ -20,10 +21,10 @@ beforeEach(async () => {
 
 async function open() {
   await renderRouter("./src/app", { initialUrl: "/dashboard" });
-  await screen.findByText("Your garden");
+  await screen.findByRole("header", { name: "Home" });
   await press("Normal");
-  await screen.findByText("Home garden");
-  await press("Schedules");
+  await screen.findByText("1/1 online");
+  await tab("Schedule");
   await screen.findByText("Morning lawns");
 }
 
@@ -74,10 +75,11 @@ test("switches one on, and clears another after asking", async () => {
 
 test("renames zones, and an empty name goes back to the number", async () => {
   await renderRouter("./src/app", { initialUrl: "/dashboard" });
-  await screen.findByText("Your garden");
+  await screen.findByRole("header", { name: "Home" });
   await press("Normal");
-  await screen.findByText("Home garden");
-  await press("Rename zones");
+  await screen.findByText("1/1 online");
+  await tab("Garden");
+  await fireEvent.press(await screen.findByRole("button", { name: "Rename zones" }, slow));
   await screen.findByLabelText("Zone 3", undefined, slow);
   expect(screen.getByLabelText("Zone 3").props.value).toBe("Roses");
   await type("Zone 3", "x".repeat(41));
@@ -86,6 +88,8 @@ test("renames zones, and an empty name goes back to the number", async () => {
   await type("Zone 3", "Tulips");
   await type("Zone 4", "");
   await press("Save names");
+  expect(await screen.findByRole("button", { name: "Rename zones" }, slow)).toBeTruthy();
+  await tab("Home");
   expect(await screen.findByRole("button", { name: "Start Tulips" }, slow)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Start Zone 4" })).toBeTruthy();
 }, 15_000);

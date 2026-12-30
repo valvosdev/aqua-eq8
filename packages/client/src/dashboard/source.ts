@@ -64,7 +64,26 @@ export interface NextRun {
   utcOffsetSeconds: number;
 }
 
+/** How long the zones were open on one day, added up. */
+export interface WaterDay {
+  /** "2027-04-02", by the controller's clock. */
+  date: string;
+  seconds: number;
+}
+
+/** One of the account's controllers, as the bar at the top needs it. */
+export interface Controller {
+  id: string;
+  name: string;
+  /** Null: its firmware doesn't report it. */
+  online: boolean | null;
+  /** A schedule is going to start. */
+  hasPlans: boolean;
+}
+
 export interface DashboardSnapshot {
+  /** All of the account. The rest is about the first one. */
+  controllers: Controller[];
   device: {
     id: string;
     name: string;
@@ -78,8 +97,10 @@ export interface DashboardSnapshot {
   /** When the server was last heard. */
   updatedAt: string;
   zones: Zone[];
-  /** Null: nothing is scheduled. Left out: unknown. */
-  nextRun?: NextRun | null;
+  /** The next starts, soonest first. Empty: nothing is scheduled. Left out: unknown. */
+  nextRuns?: NextRun[];
+  /** The last seven days, today last. Left out: unknown. */
+  waterDays?: WaterDay[];
   /** All four, by slot. Left out: unknown. */
   schedules?: Schedule[];
   /** Newest first. Left out: unknown. */

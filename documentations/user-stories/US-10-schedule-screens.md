@@ -41,11 +41,11 @@ From [US-09](US-09-schedule-sync.md), with two additions:
 
 - A schedule has `waiting_since`: when it was changed without the controller having confirmed it. Empty once it is saved, and for a
   controller that never reported its schedules.
-- `next_run` has `utc_offset_seconds`: how far the controller's clock is ahead of UTC at that time.
+- `next_run`, since [US-13](US-13-main-menu.md) `next_runs`, has `utc_offset_seconds`: how far the controller's clock is ahead of UTC at that time.
 
 ## Screens
 
-- **Both**: a "Schedules" link beside "Account" on the dashboard opens the list. The form is a page of its own.
+- **Both**: "Schedule" in the [main menu](US-13-main-menu.md) opens the list. The form is a page of its own.
 - Zones are added with one button each and watered from top to bottom. "Move up" changes the order. Times are in whole minutes.
 - Saving returns to the list. What is typed is lost when leaving without saving.
 - If the controller's clock differs from the phone's or browser's, the next run says "Controller's time".

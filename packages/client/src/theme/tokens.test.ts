@@ -21,6 +21,8 @@ const readable: [keyof Colors, keyof Colors][] = [
   ...(["text", "textMuted", "water", "danger"] as const).map((c) => [c, "waterSoft"] as [keyof Colors, keyof Colors]),
   ["onPrimary", "primary"],
   ["onDanger", "danger"],
+  ["onMenu", "menu"],
+  ["onMenuActive", "menuActive"],
 ];
 
 test("contrast of the calculation itself", () => expect(contrast("#000000", "#ffffff")).toBeCloseTo(21));
@@ -33,7 +35,7 @@ for (const scheme of ["light", "dark"] as const) {
 
 /** What isn't text but has to be found, such as the border of a field. */
 for (const scheme of ["light", "dark"] as const) {
-  test.each([["fieldBorder", "background"], ["fieldBorder", "surface"], ["online", "background"]] as const)(`${scheme}: %s on %s is visible`, (line, background) => {
+  test.each([["fieldBorder", "background"], ["fieldBorder", "surface"], ["online", "background"], ["warningEdge", "background"], ["alarm", "background"], ["menuActive", "menu"], ["water", "surface"]] as const)(`${scheme}: %s on %s is visible`, (line, background) => {
     expect(contrast(colors[scheme][line], colors[scheme][background])).toBeGreaterThanOrEqual(3);
   });
 }

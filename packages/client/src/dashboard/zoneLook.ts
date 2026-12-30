@@ -5,7 +5,7 @@ import type { ZoneView } from "./useDashboard";
 export { icons };
 export type ZoneIcon = keyof typeof icons.zones;
 export type StateIcon = keyof typeof icons.states;
-export type IconName = ZoneIcon | StateIcon | keyof typeof icons.controls;
+export type IconName = ZoneIcon | StateIcon | keyof typeof icons.controls | keyof typeof icons.menu;
 
 /** In this order: "Fruit bushes in the lawn" is about the fruit. */
 const WORDS: [RegExp, ZoneIcon][] = [

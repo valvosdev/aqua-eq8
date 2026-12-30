@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { Field } from "../components/Field";
 import { Message } from "../components/Message";
+import { TopBar } from "../components/TopBar";
 import { useVisible } from "../useVisible";
 
 /** Sets up or changes one schedule. */
@@ -20,24 +21,27 @@ export function ScheduleFormScreen() {
   const schedule = snapshot?.schedules?.find((each) => each.slot === slot);
   if (session?.account.role === "VIEWER" || (snapshot && !schedule)) return <Navigate to="/schedules" replace />;
   return (
-    <main className="page">
-      <Link className="text-link" to="/schedules">
-        {t("common.back")}
-      </Link>
-      {snapshot && schedule ? (
-        <Form key={slot} schedule={schedule} snapshot={snapshot} source={source} />
-      ) : error ? (
-        <Message
-          title={t("schedules.failedTitle")}
-          body={errorText(t, error)}
-          action={{ label: t("connection.retry"), busy: false, run: retry }}
-        />
-      ) : (
-        <p role="status" className="muted late">
-          {t("schedules.loading")}
-        </p>
-      )}
-    </main>
+    <>
+      <TopBar title={t("schedules.number", { slot })} />
+      <main className="page">
+        <Link className="text-link" to="/schedules">
+          {t("common.back")}
+        </Link>
+        {snapshot && schedule ? (
+          <Form key={slot} schedule={schedule} snapshot={snapshot} source={source} />
+        ) : error ? (
+          <Message
+            title={t("schedules.failedTitle")}
+            body={errorText(t, error)}
+            action={{ label: t("connection.retry"), busy: false, run: retry }}
+          />
+        ) : (
+          <p role="status" className="muted late">
+            {t("schedules.loading")}
+          </p>
+        )}
+      </main>
+    </>
   );
 }
 
@@ -73,7 +77,6 @@ function Form({ schedule, snapshot: { zones, schedules = [] }, source }: { sched
 
   return (
     <>
-      <h1>{t(wasSetUp ? "scheduleForm.title" : "scheduleForm.newTitle", { slot })}</h1>
       {form.hasButton && <p className="muted">{t("scheduleForm.button")}</p>}
       <form className="form" ref={element} onSubmit={(event) => void submit(event)} noValidate>
         <Field

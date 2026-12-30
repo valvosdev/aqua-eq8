@@ -128,6 +128,10 @@ func (s *WateringStore) SaveSeen(ctx context.Context, deviceID uuid.UUID, at tim
 	return wrap("save last seen", s.db.WithContext(ctx).Model(&device.Device{}).Where("id = ?", deviceID).Update("last_seen_at", at).Error)
 }
 
+func (s *WateringStore) SaveOnline(ctx context.Context, deviceID uuid.UUID, online bool) error {
+	return wrap("save online", s.db.WithContext(ctx).Model(&device.Device{}).Where("id = ?", deviceID).Update("online", online).Error)
+}
+
 func (s *WateringStore) SaveZone(ctx context.Context, z *device.Zone) error {
 	return wrap("save zone", s.db.WithContext(ctx).Save(z).Error)
 }
@@ -138,6 +142,12 @@ func (s *WateringStore) SaveSchedule(ctx context.Context, x *device.Schedule) er
 
 func (s *WateringStore) SaveTimeZone(ctx context.Context, deviceID uuid.UUID, zone string) error {
 	return wrap("save time zone", s.db.WithContext(ctx).Model(&device.Device{}).Where("id = ?", deviceID).Update("time_zone", zone).Error)
+}
+
+func (s *WateringStore) RunsSince(ctx context.Context, deviceIDs []uuid.UUID, since time.Time) ([]device.ZoneRun, error) {
+	var out []device.ZoneRun
+	err := s.db.WithContext(ctx).Omit("UserName").Where("device_id IN ? AND started_at >= ?", deviceIDs, since).Find(&out).Error
+	return out, wrap("list runs since", err)
 }
 
 func (s *WateringStore) AddRun(ctx context.Context, r *device.ZoneRun) error {

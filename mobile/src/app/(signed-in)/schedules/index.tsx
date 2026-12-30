@@ -5,11 +5,11 @@ import {
 } from "@aqua-eq8/client";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { ScrollView, StyleSheet, Switch, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { StyleSheet, Switch, View } from "react-native";
 import { Button } from "../../../components/Button";
 import { Card } from "../../../components/Card";
 import { Failure } from "../../../components/Failure";
+import { MenuScreen } from "../../../components/MenuScreen";
 import { Message } from "../../../components/Message";
 import { Text } from "../../../components/Text";
 import { useTheme } from "../../../theme/useTheme";
@@ -18,37 +18,30 @@ import { useVisible } from "../../../useVisible";
 /** The controller's four schedules. */
 export default function SchedulesScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
   const { source } = useGarden();
   const { snapshot, error, retry } = useSnapshot(source, useVisible());
   return (
-    <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Button kind="link" label={t("common.back")} onPress={() => router.dismissTo("/dashboard")} />
-        <Text size="xl" bold accessibilityRole="header">
-          {t("schedules.title")}
-        </Text>
-        <Text>{t("schedules.intro")}</Text>
-        {error ? (
-          <Message
-            title={t("schedules.failedTitle")}
-            body={errorText(t, error)}
-            action={{ label: t("connection.retry"), busy: false, run: retry }}
-          />
-        ) : !snapshot ? (
-          <Text color="textMuted">{t("schedules.loading")}</Text>
-        ) : !snapshot.device ? (
-          <Card>
-            <Text size="lg" bold accessibilityRole="header">
-              {t("dashboard.emptyTitle")}
-            </Text>
-            <Text>{t("dashboard.emptyBody")}</Text>
-          </Card>
-        ) : (
-          <List snapshot={snapshot} source={source} />
-        )}
-      </ScrollView>
-    </SafeAreaView>
+    <MenuScreen title={t("schedules.title")}>
+      <Text>{t("schedules.intro")}</Text>
+      {error ? (
+        <Message
+          title={t("schedules.failedTitle")}
+          body={errorText(t, error)}
+          action={{ label: t("connection.retry"), busy: false, run: retry }}
+        />
+      ) : !snapshot ? (
+        <Text color="textMuted">{t("schedules.loading")}</Text>
+      ) : !snapshot.device ? (
+        <Card>
+          <Text size="lg" bold accessibilityRole="header">
+            {t("dashboard.emptyTitle")}
+          </Text>
+          <Text>{t("dashboard.emptyBody")}</Text>
+        </Card>
+      ) : (
+        <List snapshot={snapshot} source={source} />
+      )}
+    </MenuScreen>
   );
 }
 
@@ -173,8 +166,6 @@ function Waiting({ schedule: { status, waitingSince } }: { schedule: Schedule })
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  content: { gap: spacing.md, padding: spacing.md },
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
   name: { flexShrink: 1 },
   warning: { paddingLeft: spacing.sm, borderLeftWidth: 3 },

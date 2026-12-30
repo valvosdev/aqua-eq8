@@ -19,10 +19,13 @@ type Store interface {
 	LockDevice(ctx context.Context, id uuid.UUID) (*device.Device, error)
 	LockDeviceByAddress(ctx context.Context, address device.Address) (*device.Device, error)
 	SaveSeen(ctx context.Context, deviceID uuid.UUID, at time.Time) error
+	SaveOnline(ctx context.Context, deviceID uuid.UUID, online bool) error
 	SaveZone(ctx context.Context, z *device.Zone) error
 	SaveSchedule(ctx context.Context, s *device.Schedule) error
 	SaveTimeZone(ctx context.Context, deviceID uuid.UUID, zone string) error
 
+	// RunsSince are all runs of these devices that started since then.
+	RunsSince(ctx context.Context, deviceIDs []uuid.UUID, since time.Time) ([]device.ZoneRun, error)
 	// AddRun does nothing if a run of the zone is still open.
 	AddRun(ctx context.Context, r *device.ZoneRun) error
 	// EndRun ends the zone's open run, if there is one.

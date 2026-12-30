@@ -235,14 +235,22 @@ func deviceBody(d *device.Device) map[string]any {
 		schedules[i] = scheduleBody(&d.Schedules[i])
 	}
 	body := map[string]any{
-		"id": d.ID, "name": d.Name, "last_seen_at": utc(d.LastSeenAt), "zones": zones, "activity": activity, "schedules": schedules,
+		"id": d.ID, "name": d.Name, "last_seen_at": utc(d.LastSeenAt), "online": d.Online, "zones": zones, "activity": activity, "schedules": schedules,
 	}
-	if d.NextRunKnown { // left out otherwise: null means that nothing will run
-		body["next_run"] = nil
-		if r := d.NextRun; r != nil {
+	if d.NextRuns != nil { // left out otherwise: an empty list means that nothing will run
+		runs := make([]any, len(d.NextRuns))
+		for i, r := range d.NextRuns {
 			_, offset := r.StartsAt.Zone()
-			body["next_run"] = map[string]any{"slot": r.Slot, "name": r.Name, "starts_at": utc(&r.StartsAt), "utc_offset_seconds": offset}
+			runs[i] = map[string]any{"slot": r.Slot, "name": r.Name, "starts_at": utc(&r.StartsAt), "utc_offset_seconds": offset}
 		}
+		body["next_runs"] = runs
+	}
+	if d.WaterDays != nil {
+		days := make([]any, len(d.WaterDays))
+		for i, day := range d.WaterDays {
+			days[i] = map[string]any{"date": day.Date, "seconds": day.Seconds}
+		}
+		body["water_days"] = days
 	}
 	return body
 }

@@ -20,6 +20,7 @@ const (
 	stateTopics   = "tenant/+/device/+/state"
 	// scheduleTopics end with the slot, from 0.
 	scheduleTopics = stateTopics + "/schedule/+"
+	statusTopics   = "tenant/+/device/+/status"
 )
 
 func topic(a device.Address, rest string) string {
@@ -93,6 +94,21 @@ func parseSchedule(topic string, payload []byte) (e watering.Event, ok bool) {
 		From: device.Address{Tenant: part[1], Device: part[3]}, Zone: slot + 1, Kind: watering.ScheduleReported,
 		Schedule: &watering.ScheduleReport{Plan: body.plan(), TimeZone: *body.TimeZone, Connected: body.Why == "connect"},
 	}, true
+}
+
+// parseStatus reads a message on a status topic: whether the device is connected.
+func parseStatus(topic string, payload []byte) (e watering.Event, ok bool) {
+	part := strings.Split(topic, "/")
+	if len(part) != 5 || part[0] != "tenant" || part[2] != "device" || part[4] != "status" {
+		return e, false
+	}
+	var body struct {
+		Online *bool `json:"online"`
+	}
+	if json.Unmarshal(payload, &body) != nil || body.Online == nil {
+		return e, false
+	}
+	return watering.Event{From: device.Address{Tenant: part[1], Device: part[3]}, Kind: watering.StatusReported, Online: *body.Online}, true
 }
 
 func scheduleStopTopic(a device.Address, slot int) string {

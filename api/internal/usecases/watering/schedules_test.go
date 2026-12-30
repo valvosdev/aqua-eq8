@@ -79,11 +79,11 @@ func TestScheduleIsSentUntilTheDeviceHasIt(t *testing.T) {
 	w.expectSent()
 
 	d, err := w.Device(t.Context(), w.who, w.device.ID)
-	if err != nil || !d.NextRunKnown || d.NextRun == nil || d.NextRun.Slot != 2 || d.NextRun.Name != "Lawn" {
-		t.Fatalf("next run %+v, %v", d.NextRun, err)
+	if err != nil || len(d.NextRuns) != 3 || d.NextRuns[0].Slot != 2 || d.NextRuns[0].Name != "Lawn" {
+		t.Fatalf("next runs %+v, %v", d.NextRuns, err)
 	}
 	all, err := w.Devices(t.Context(), w.who)
-	if err != nil || len(all) != 1 || !reflect.DeepEqual(all[0].NextRun, d.NextRun) || len(all[0].Schedules) != device.ScheduleCount {
+	if err != nil || len(all) != 1 || !reflect.DeepEqual(all[0].NextRuns, d.NextRuns) || len(all[0].Schedules) != device.ScheduleCount {
 		t.Fatalf("in the list: %+v, %v", all, err)
 	}
 

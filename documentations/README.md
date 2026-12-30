@@ -34,6 +34,7 @@ Legend: 🟢 exists today · 🟣 new, to be built · 🟠 open question
 | [US-10 Schedule screens](user-stories/US-10-schedule-screens.md) | See and change schedules, and the next run | US-07, US-09 |
 | [US-11 Zone names](user-stories/US-11-zone-names.md) | Call a zone "Front lawn" instead of "Zone 2" | US-07 |
 | [US-12 Add a controller](user-stories/US-12-add-controller.md) | Connect a controller to the Wi-Fi and the account with the phone | US-06, US-07 |
+| [US-13 Main menu and Home](user-stories/US-13-main-menu.md) | A menu on every page, the next runs and the last seven days | US-08, US-10, US-11, US-12 |
 
 ### Foundation
 

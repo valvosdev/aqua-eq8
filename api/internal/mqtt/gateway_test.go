@@ -53,6 +53,8 @@ type system struct {
 	who    watering.Caller
 	device *device.Device
 	sim    *simdevice.Device
+	// unplug switches the simulated device off.
+	unplug context.CancelFunc
 }
 
 func newSystem(t *testing.T, api mqtt.Options, master int, delay time.Duration) *system {
@@ -90,7 +92,9 @@ func newSystem(t *testing.T, api mqtt.Options, master int, delay time.Duration) 
 			t.Error(err)
 		}
 	})
-	if s.sim, err = simdevice.Start(ctx, broker(t), simdevice.Options{Tenant: address.Tenant, Device: address.Device, Master: master, MasterDelay: delay}, logger); err != nil {
+	plugged, unplug := context.WithCancel(ctx)
+	s.unplug = unplug
+	if s.sim, err = simdevice.Start(plugged, broker(t), simdevice.Options{Tenant: address.Tenant, Device: address.Device, Master: master, MasterDelay: delay}, logger); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "connected", func() bool { return gateway.Connected() && s.sim.Connected() })
@@ -147,6 +151,41 @@ func TestThroughARealBroker(t *testing.T) {
 	eventually(t, "all stopped", func() bool { return s.status(t, c) == device.Done })
 	if s.sim.IsOn(4) || s.sim.IsOn(5) {
 		t.Error("a zone is still on")
+	}
+}
+
+func TestOnlineAndOffline(t *testing.T) {
+	t.Parallel()
+	s := newSystem(t, broker(t), 0, 0)
+	online := func(want bool) func() bool {
+		return func() bool {
+			d, err := s.Device(t.Context(), s.who, s.device.ID)
+			return err == nil && d.Online != nil && *d.Online == want && d.LastSeenAt != nil
+		}
+	}
+	eventually(t, "online", online(true))
+	s.unplug()
+	eventually(t, "offline", online(false))
+
+	// An API that wasn't running then hears it when it starts.
+	heard := make(chan bool, 8)
+	late := mqtt.NewGateway(broker(t), uuid.NewString(), logging.New(io.Discard, "error"))
+	if err := late.Start(func(_ context.Context, e watering.Event) error {
+		if e.From == s.device.Address() && e.Kind == watering.StatusReported {
+			heard <- e.Online
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = late.Stop(context.Background()) })
+	select {
+	case isOnline := <-heard:
+		if isOnline {
+			t.Error("heard that it is online")
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("heard nothing")
 	}
 }
 
@@ -249,7 +288,7 @@ func (s *system) saved(t *testing.T) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return d.NextRunKnown // only when the device confirmed all four
+	return d.NextRuns != nil // only when the device confirmed all four
 }
 
 func TestSchedulesThroughARealBroker(t *testing.T) {

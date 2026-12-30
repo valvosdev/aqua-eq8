@@ -1,5 +1,5 @@
 import { ApiError } from "../api/error";
-import type { Activity, NextRun, Schedule } from "../dashboard/source";
+import type { Activity, NextRun, Schedule, WaterDay } from "../dashboard/source";
 import { createEventReader } from "./eventReader";
 
 export interface DeviceZone {
@@ -19,12 +19,15 @@ export interface Device {
   name: string;
   /** Null: never heard of. */
   lastSeenAt: string | null;
+  /** Whether it is connected. Null: its firmware doesn't report it. */
+  online: boolean | null;
   zones: DeviceZone[];
   /** The last waterings, newest first. An older server doesn't send them. */
   activity?: Activity[];
   schedules?: Schedule[];
-  /** Null: nothing is scheduled. Left out: unknown. */
-  nextRun?: NextRun | null;
+  /** Empty: nothing is scheduled. Left out: unknown. */
+  nextRuns?: NextRun[];
+  waterDays?: WaterDay[];
 }
 
 export type CommandStatus = "pending" | "sent" | "done" | "failed";
@@ -193,6 +196,7 @@ export const toDevice = (d: any): Device => ({
   id: d.id,
   name: d.name,
   lastSeenAt: d.last_seen_at,
+  online: d.online ?? null,
   zones: d.zones.map((z: any) => ({
     number: z.number, name: z.name, state: z.state, isMaster: z.is_master, endsAt: z.ends_at, maxSeconds: z.max_seconds,
   })),
@@ -200,7 +204,8 @@ export const toDevice = (d: any): Device => ({
     id: a.id, zoneNumber: a.zone_number, source: a.source, user: a.user, startedAt: a.started_at, endedAt: a.ended_at,
   })),
   schedules: d.schedules?.map(toSchedule),
-  ...(d.next_run === undefined ? {} : { nextRun: d.next_run && toNextRun(d.next_run) }),
+  nextRuns: d.next_runs?.map(toNextRun),
+  waterDays: d.water_days,
 });
 
 const toNextRun = (r: any): NextRun => ({

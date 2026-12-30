@@ -73,12 +73,13 @@ type Run struct {
 	StartsAt time.Time
 }
 
-// Next returns the next start of any schedule, or nil if there is none. ok is false when that isn't known, because the
-// device hasn't confirmed what it has.
-func (d *Device) Next(now time.Time) (next *Run, ok bool) {
+// Next returns the next starts of all schedules, soonest first, at most limit of them. They reach about a week ahead.
+// It is nil if they aren't known, because the device hasn't confirmed what it has, and empty if nothing will start.
+func (d *Device) Next(now time.Time, limit int) []Run {
 	if d.TimeZone == nil || slices.ContainsFunc(d.Schedules, func(s Schedule) bool { return s.SavedAt == nil }) {
-		return nil, false
+		return nil
 	}
+	runs := []Run{}
 	local := now.In(location(*d.TimeZone))
 	for _, s := range d.Schedules {
 		if !s.IsActive || s.StartMinute == nil || len(s.Steps) == 0 {
@@ -86,16 +87,13 @@ func (d *Device) Next(now time.Time) (next *Run, ok bool) {
 		}
 		for day := range 9 { // a week and a day, and one more in case the clock change swallows a start
 			at := time.Date(local.Year(), local.Month(), local.Day()+day, *s.StartMinute/60, *s.StartMinute%60, 0, 0, local.Location())
-			if !at.After(now) || s.Days&(1<<at.Weekday()) == 0 || at.Hour()*60+at.Minute() != *s.StartMinute {
-				continue
+			if at.After(now) && s.Days&(1<<at.Weekday()) != 0 && at.Hour()*60+at.Minute() == *s.StartMinute {
+				runs = append(runs, Run{Slot: s.Slot, Name: s.Name, StartsAt: at})
 			}
-			if next == nil || at.Before(next.StartsAt) {
-				next = &Run{Slot: s.Slot, Name: s.Name, StartsAt: at}
-			}
-			break
 		}
 	}
-	return next, true
+	slices.SortStableFunc(runs, func(a, b Run) int { return a.StartsAt.Compare(b.StartsAt) })
+	return runs[:min(limit, len(runs))]
 }
 
 // location reads a POSIX time zone such as "GMT0BST,M3.5.0/1,M10.5.0", which is what the device has. Go only reads them

@@ -44,12 +44,34 @@ are shared, so the two apps can't disagree about them.
 | Sign up, confirm email | Yes | Yes | US-01 |
 | Sign in | Yes | Yes | US-02 |
 | Forgot password | Yes | Yes | US-03 |
-| Dashboard | Yes | Yes | US-04, US-07 |
-| Account, sign out | Yes | Yes | US-02, US-04 |
+| Home (dashboard) | Yes | Yes | US-04, US-07, US-13 |
+| Garden: the controller | Yes | Yes | US-13 |
+| Profile, sign out | Yes | Yes | US-02, US-13 |
 | Set up a controller over Bluetooth | Yes | Points to the phone app | US-12 |
 | Schedules | Yes | Yes | US-10 |
 | Zone names | Yes | Yes | US-11 |
 | Management functions | No | Yes | Later, to be specified |
+
+## Main menu
+
+Every page for signed-in users has the menu below it: Home, Garden, Schedule, Profile. A new page belongs to one of these four.
+
+- Mobile: `app/(signed-in)/_layout.tsx` holds the four tabs, and `components/MainMenu.tsx` draws the menu. Each tab keeps its own history.
+  Screens above it use `ABOVE_MENU`, because the menu already stays clear of the phone's lower edge.
+- Web: `components/MenuLayout.tsx`. Something else that sticks to the bottom sits at `var(--menu-height)`.
+
+## Bar at the top
+
+`TopBar` is on every signed-in screen, with the logo, the screen's name as its heading, and how many of the account's controllers are online. On
+the phone, `MenuScreen` and `FormScreen` draw it from their `title`. `describeControllers` in the shared package decides text and dot:
+
+| Dot | Meaning | Text |
+| --- | --- | --- |
+| Green | All are online | "2/2 online" |
+| Yellow | At least one is offline | "1/2 online" |
+| Red | An offline one has a coming run or a schedule that is switched on | "1/2 online · watering planned" |
+| Ring | Not known: older firmware, or no connection to the server | "1 controller, not known if online", "Reconnecting…" |
+| None | There is no controller, or it is still loading | "No controllers yet" |
 
 ## Look
 
@@ -114,10 +136,10 @@ storage, network and console.
 The dashboard uses it through `createApiSource` in `packages/client/src/dashboard/apiSource.ts`. The result of a command comes over the
 stream; the source also asks for it every 2 seconds, so that a lost stream doesn't leave a tap without an answer.
 
-`GardenProvider` holds that source for all signed-in screens, so going from the dashboard to the schedules keeps the connection.
+`GardenProvider` holds that source for all signed-in screens and listens to it itself, so going from one to another keeps the connection.
 
-What the firmware doesn't report, the dashboard doesn't claim: whether the controller is online, the state of the master valve, and
-whether a button or a schedule opened a zone. The next run is shown only once the controller has confirmed all four schedules.
+What the firmware doesn't report, the dashboard doesn't claim: whether a controller with older firmware is online, the state of the master valve, and
+whether a button or a schedule opened a zone. The next runs are shown only once the controller has confirmed all four schedules.
 
 ## Schedules
 

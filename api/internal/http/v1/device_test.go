@@ -92,6 +92,8 @@ func TestDeviceEndpoints(t *testing.T) {
 		{ZoneNumber: 3, Source: device.FromApp, UserID: &profile.UserID, UserName: &name, StartedAt: at},
 		{ZoneNumber: 4, Source: device.FromController, StartedAt: at, EndedAt: &at},
 	}
+	d.NextRuns = []device.Run{{Slot: 1, Name: "Lawn", StartsAt: at}}
+	d.WaterDays = []device.WaterDay{{Date: "2027-04-02", Seconds: 90}}
 	g := &garden{device: d}
 	cfg := &config.Config{}
 	cfg.JWT.Secret = "test"
@@ -151,6 +153,10 @@ func TestDeviceEndpoints(t *testing.T) {
 			t.Errorf("asked for zone %d, %d s", g.zone, g.seconds)
 		}
 		if tc.path == path {
+			overview, _ := json.Marshal([]any{body["next_runs"], body["water_days"]})
+			if want := `[[{"name":"Lawn","slot":1,"starts_at":"2027-04-02T04:31:10Z","utc_offset_seconds":7200}],[{"date":"2027-04-02","seconds":90}]]`; string(overview) != want {
+				t.Errorf("overview %s, want %s", overview, want)
+			}
 			got, _ := json.Marshal(body["activity"])
 			empty := `"id":"00000000-0000-0000-0000-000000000000"`
 			want := `[{"ended_at":null,` + empty + `,"source":"app","started_at":"2027-04-02T04:31:10Z","user":{"id":"` + profile.UserID.String() + `","name":"Ana Pop"},"zone_number":3},` +

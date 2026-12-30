@@ -24,6 +24,7 @@ beforeEach(() => {
 });
 
 const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
+const tab = (name: string) => fireEvent.press(screen.getByRole("tab", { name }));
 const stored = () => SecureStore.getItemAsync("aqua.refreshToken");
 
 async function fillAndSend() {
@@ -41,11 +42,11 @@ test("starts offline, comes back signed in, and signs out", async () => {
   expect(await stored()).toBe("R0");
   online = true;
   await press("Try again");
-  expect(await screen.findByText("Your garden")).toBeTruthy();
+  expect(await screen.findByRole("header", { name: "Home" })).toBeTruthy();
   expect(calls).toEqual([{ path: "refresh", body: { refresh_token: "R0" } }]);
   expect(await stored()).toBe("R1");
 
-  await press("Account");
+  await tab("Profile");
   online = false;
   await press("Log out");
   expect(await screen.findByText(/Can't reach the server/)).toBeTruthy();
@@ -64,7 +65,7 @@ test("signs in; wrong details keep the email", async () => {
   answers.login = { status: 200, body: session };
   await press("Log in");
   await waitFor(() => expect(screen).toHavePathname("/dashboard"));
-  await press("Account");
+  await tab("Profile");
   await press("Log out");
   await screen.findByLabelText("valvos.dev: Log in");
 });

@@ -5,15 +5,16 @@ import { useTranslation } from "react-i18next";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { ApiContext } from "./api";
 import { SessionGate, SignedInOnly, SignedOutOnly } from "./components/Gates";
+import { MenuLayout } from "./components/MenuLayout";
 import { Message } from "./components/Message";
 import { loadConfig, type AppConfig } from "./config";
 import { pendingStorage } from "./pendingStorage";
-import { AccountScreen } from "./screens/AccountScreen";
 import { ConfirmEmailScreen } from "./screens/ConfirmEmailScreen";
 import { DashboardScreen } from "./screens/DashboardScreen";
 import { ForgotPasswordRoutes, ForgotPasswordScreen, NewPasswordScreen, ResetCodeScreen } from "./screens/ForgotPasswordScreens";
-import { GardenRoutes } from "./screens/GardenRoutes";
+import { GardenScreen } from "./screens/GardenScreen";
 import { NotFoundScreen } from "./screens/NotFoundScreen";
+import { ProfileScreen } from "./screens/ProfileScreen";
 import { ScheduleFormScreen } from "./screens/ScheduleFormScreen";
 import { SchedulesScreen } from "./screens/SchedulesScreen";
 import { SignInScreen } from "./screens/SignInScreen";
@@ -73,15 +74,16 @@ function Routes({ config }: { config: AppConfig }) {
         element: <SignedInOnly />,
         children: [
           {
-            element: <GardenRoutes />,
+            element: <MenuLayout />,
             children: [
               { path: "/dashboard", element: <DashboardScreen /> },
-              { path: "/zones", element: <ZoneNamesScreen /> },
+              { path: "/garden", element: <GardenScreen /> },
+              { path: "/garden/zones", element: <ZoneNamesScreen /> },
               { path: "/schedules", element: <SchedulesScreen /> },
               { path: "/schedules/:slot", element: <ScheduleFormScreen /> },
+              { path: "/profile", element: <ProfileScreen /> },
             ],
           },
-          { path: "/account", element: <AccountScreen /> },
         ],
       },
       { path: "*", element: <NotFoundScreen /> },

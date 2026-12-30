@@ -97,9 +97,15 @@ func TestActivityKeepsTheLastTenOfEachDevice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := map[uuid.UUID][]device.ZoneRun{}
+	seen, water := map[uuid.UUID][]device.ZoneRun{}, map[uuid.UUID]int{}
 	for _, d := range devices {
 		seen[d.ID] = d.Activity
+		for _, day := range d.WaterDays {
+			water[d.ID] += day.Seconds
+		}
+	}
+	if water[w.device.ID] != 78 || water[other.ID] != 0 { // 1 + 2 + … + 12, so all twelve count
+		t.Errorf("watered %v", water)
 	}
 	mine := seen[w.device.ID]
 	if len(mine) != 10 || mine[0].EndedAt.Sub(mine[0].StartedAt) != 12*time.Second || mine[9].EndedAt.Sub(mine[9].StartedAt) != 3*time.Second {

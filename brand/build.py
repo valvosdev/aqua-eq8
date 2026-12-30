@@ -80,7 +80,7 @@ def main():
 
     with open("packages/client/src/theme/icons.json") as f:
         icons = json.load(f)
-    for kind, size, box in (("zones", 144, 48), ("states", 72, 24), ("controls", 72, 24)):
+    for kind, size, box in (("zones", 144, 48), ("states", 72, 24), ("controls", 72, 24), ("menu", 72, 24)):
         for name, paths in icons[kind].items():
             fill = "#000" if name == "water" else "none"
             lines = "".join(f'<path d="{d}"/>' for d in paths)

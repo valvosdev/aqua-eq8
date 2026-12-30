@@ -23,7 +23,7 @@ beforeEach(() => mockStream.mockReset().mockRejectedValue(new TypeError("no netw
 
 async function open(mode = "Normal") {
   await renderRouter("./src/app", { initialUrl: "/dashboard" });
-  await screen.findByText("Your garden");
+  await screen.findByRole("header", { name: "Home" });
   if (mode) await press(mode);
 }
 
@@ -31,11 +31,13 @@ test("at a glance, then a zone starts and everything stops", async () => {
   const said = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
   await open();
   expect(screen.getAllByTestId("placeholder", { includeHiddenElements: true })).toHaveLength(8);
-  expect(await screen.findByText("Home garden")).toBeTruthy();
+  expect(await screen.findByText("1/1 online")).toBeTruthy();
   expect(screen.getByText("Demo data")).toBeTruthy();
-  expect(screen.getByText("Controller online")).toBeTruthy();
+  expect(screen.getByTestId("dot-online")).toBeTruthy();
   expect(screen.getAllByText("Off")).toHaveLength(8);
-  expect(screen.getByText(/^Next: tomorrow/i)).toBeTruthy();
+  expect(screen.getByRole("header", { name: "Coming up" })).toBeTruthy();
+  expect(screen.getByText(/^Tomorrow, .* · 35 min$/)).toBeTruthy();
+  expect(screen.getByRole("image", { name: /^\w+day: 35 min\. .* Today: / })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Start Master valve" })).toBeNull();
 
   await press("Start Roses");
@@ -61,6 +63,8 @@ test("no answer: back to the last known state", async () => {
 test("offline: last known states and no controls", async () => {
   await open("Offline");
   expect(await screen.findByText(/^Last seen: /)).toBeTruthy();
+  expect(screen.getByText("0/1 online · watering planned")).toBeTruthy();
+  expect(screen.getByTestId("dot-alarm")).toBeTruthy();
   expect(screen.getByText("Watering (last known)")).toBeTruthy();
   expect(screen.getByText("Open (last known)")).toBeTruthy(); // the master
   expect(button("Start Roses")).toBeDisabled();
@@ -70,9 +74,11 @@ test("offline: last known states and no controls", async () => {
 test("empty and error", async () => {
   await open("No controller");
   expect(await screen.findByText("No controller yet")).toBeTruthy();
+  expect(screen.getByText("No controllers yet")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Stop all" })).toBeNull();
   await press("Error");
   expect(await screen.findByText("Can't load your garden")).toBeTruthy();
+  expect(screen.getByText("Status not known")).toBeTruthy();
   await press("Try again");
   await waitFor(() => expect(screen.queryByText("Can't load your garden")).toBeNull());
   expect(await screen.findByText("Can't load your garden")).toBeTruthy();
@@ -93,18 +99,16 @@ test("real data: what the controller reports, the background, and a lost connect
     }));
     const now = new Date().toISOString();
     const activity = [{ id: "r", zone_number: 2, source: "controller", user: null, started_at: now, ended_at: state === "on" ? null : now }];
-    const devices = [{ id: "d", name: "Back garden", last_seen_at: new Date().toISOString(), zones, activity }];
+    const devices = [{ id: "d", name: "Back garden", online: true, last_seen_at: new Date().toISOString(), zones, activity }];
     return act(async () => stream.enqueue(new TextEncoder().encode(`event: snapshot\ndata: ${JSON.stringify({ devices })}\n\n`)));
   };
 
   await open("");
   await waitFor(() => expect(signals).toHaveLength(1));
   await send("on", new Date(Date.now() + 600_000).toISOString());
-  expect(await screen.findByText("Back garden")).toBeTruthy();
-  expect(screen.getByText("Live")).toBeTruthy();
-  expect(screen.getByText(/^Last report from the controller: Today, /)).toBeTruthy();
+  expect(await screen.findByText("1/1 online")).toBeTruthy();
   expect(screen.getByText(/^10 min left$/)).toBeTruthy();
-  for (const absent of ["Demo data", "Nothing scheduled"]) expect(screen.queryByText(absent)).toBeNull();
+  for (const absent of ["Demo data", "Coming up", "Watering, last 7 days"]) expect(screen.queryByText(absent)).toBeNull();
   expect(screen.getByText("Zone 2 turned on")).toBeTruthy();
   expect(screen.getByText(/^Today, .* · Button or schedule$/)).toBeTruthy();
   await send("on", null);
@@ -124,7 +128,7 @@ test("real data: what the controller reports, the background, and a lost connect
   expect(button("Stop Zone 2")).toBeEnabled();
   expect(button("Stop all")).toBeEnabled();
   await send("off", null);
-  expect(await screen.findByText("Live")).toBeTruthy();
+  expect(await screen.findByText("1/1 online")).toBeTruthy();
   expect(button("Start Zone 2")).toBeEnabled();
   expect(screen.getByText("Zone 2 watered for less than a minute")).toBeTruthy();
 });

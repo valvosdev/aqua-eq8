@@ -3,13 +3,13 @@ import { Redirect, useRouter } from "expo-router";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { TextInputInstance } from "react-native";
-import { Button } from "../../components/Button";
-import { Failure } from "../../components/Failure";
-import { Field } from "../../components/Field";
-import { FormScreen } from "../../components/FormScreen";
-import { Message } from "../../components/Message";
-import { Text } from "../../components/Text";
-import { useVisible } from "../../useVisible";
+import { Button } from "../../../components/Button";
+import { Failure } from "../../../components/Failure";
+import { Field } from "../../../components/Field";
+import { FormScreen } from "../../../components/FormScreen";
+import { Message } from "../../../components/Message";
+import { Text } from "../../../components/Text";
+import { useVisible } from "../../../useVisible";
 
 /** The names of all zones. */
 export default function ZoneNamesScreen() {
@@ -18,14 +18,11 @@ export default function ZoneNamesScreen() {
   const { session } = useAuth();
   const { source } = useGarden();
   const { snapshot, error, retry } = useSnapshot(source, useVisible());
-  const back = () => router.dismissTo("/dashboard");
-  if (session?.account.role === "VIEWER" || (snapshot && !snapshot.device)) return <Redirect href="/dashboard" />;
+  const back = () => router.dismissTo("/garden");
+  if (session?.account.role === "VIEWER" || (snapshot && !snapshot.device)) return <Redirect href="/garden" />;
   return (
-    <FormScreen>
+    <FormScreen title={t("zoneNames.title")}>
       <Button kind="link" label={t("common.back")} onPress={back} />
-      <Text size="xl" bold accessibilityRole="header">
-        {t("zoneNames.title")}
-      </Text>
       {snapshot ? (
         <Form zones={snapshot.zones} source={source} onDone={back} />
       ) : error ? (

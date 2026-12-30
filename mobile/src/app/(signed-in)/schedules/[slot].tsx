@@ -27,7 +27,7 @@ export default function ScheduleFormScreen() {
   const schedule = snapshot?.schedules?.find((each) => each.slot === slot);
   if (session?.account.role === "VIEWER" || (snapshot && !schedule)) return <Redirect href="/schedules" />;
   return (
-    <FormScreen>
+    <FormScreen title={t("schedules.number", { slot })}>
       <Button kind="link" label={t("common.back")} onPress={() => router.dismissTo("/schedules")} />
       {snapshot && schedule ? (
         <Form key={slot} schedule={schedule} snapshot={snapshot} source={source} onDone={() => router.dismissTo("/schedules")} />
@@ -84,9 +84,6 @@ function Form({ schedule, snapshot: { zones, schedules = [] }, source, onDone }:
 
   return (
     <>
-      <Text size="xl" bold accessibilityRole="header">
-        {t(wasSetUp ? "scheduleForm.title" : "scheduleForm.newTitle", { slot })}
-      </Text>
       {form.hasButton && <Text color="textMuted">{t("scheduleForm.button")}</Text>}
       <Field
         ref={(input) => void (inputs.current.name = input)}

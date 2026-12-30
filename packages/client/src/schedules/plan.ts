@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { formatDuration } from "../dashboard/describeActivity";
-import type { Plan, Schedule, Zone } from "../dashboard/source";
+import type { NextRun, Plan, Schedule, Zone } from "../dashboard/source";
 import { formatClock } from "../dashboard/when";
 
 // The same limits as api/internal/domain/device/schedule.go.
@@ -16,6 +16,10 @@ export const UNCONFIRMED_MS = 120_000;
 
 /** What an empty slot holds. */
 export const EMPTY_PLAN: Plan = { name: "", isActive: false, startTime: null, days: [...WEEK], pauseSeconds: 0, steps: [] };
+
+/** Whether anything is going to start. Without `nextRuns`, because the controller hasn't confirmed them, the schedules themselves say it. */
+export const hasPlans = ({ nextRuns, schedules = [] }: { nextRuns?: NextRun[]; schedules?: Schedule[] }) =>
+  nextRuns ? nextRuns.length > 0 : schedules.some((plan) => plan.isActive && plan.startTime !== null && isSetUp(plan));
 
 export const isSetUp = ({ steps }: Plan) => steps.length > 0;
 

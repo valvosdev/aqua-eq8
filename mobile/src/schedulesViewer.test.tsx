@@ -13,12 +13,14 @@ test("a viewer only looks", async () => {
   await SecureStore.setItemAsync("aqua.refreshToken", "R0");
   globalThis.fetch = jest.fn(async () => new Response(JSON.stringify(session))) as unknown as typeof fetch;
   await renderRouter("./src/app", { initialUrl: "/dashboard" });
-  await screen.findByText("Your garden");
+  await screen.findByRole("header", { name: "Home" });
   await fireEvent.press(screen.getByRole("button", { name: "Normal" }));
-  await screen.findByText("Home garden");
+  await screen.findByText("1/1 online");
+  await fireEvent.press(screen.getByRole("tab", { name: "Garden" }));
+  await screen.findByText("8 zones");
   expect(screen.queryByRole("button", { name: "Rename zones" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Set up again" })).toBeNull();
-  await fireEvent.press(screen.getByRole("button", { name: "Schedules" }));
+  await fireEvent.press(screen.getByRole("tab", { name: "Schedule" }));
   expect(await screen.findByText("Morning lawns")).toBeTruthy();
   expect(screen.getByText("You can look at the schedules, but not change them.")).toBeTruthy();
   expect(screen.queryByRole("switch")).toBeNull();

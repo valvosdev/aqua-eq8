@@ -61,6 +61,11 @@ func (n *noting) SaveSeen(ctx context.Context, id uuid.UUID, at time.Time) error
 	return n.Store.SaveSeen(ctx, id, at)
 }
 
+func (n *noting) SaveOnline(ctx context.Context, id uuid.UUID, online bool) error {
+	n.change.Device = true
+	return n.Store.SaveOnline(ctx, id, online)
+}
+
 func (n *noting) SaveZone(ctx context.Context, z *device.Zone) error {
 	n.change.Device = true
 	return n.Store.SaveZone(ctx, z)

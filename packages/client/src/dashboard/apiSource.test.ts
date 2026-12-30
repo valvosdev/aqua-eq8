@@ -64,11 +64,15 @@ test("shows what the controller reported, and says nothing about what nobody kno
   const w = await connected();
   expect(w.seen).toHaveLength(1); // never first as old and then as new
   expect(w.now()).toMatchObject({ live: true, device: { name: "Garden", online: null, lastSeenAt: "2027-04-02T06:00:00Z" } });
-  expect(w.now()).not.toHaveProperty("nextRun");
+  expect(w.now().controllers).toEqual([{ id: "d", name: "Garden", online: null, hasPlans: false }]);
+  expect(w.now()).toMatchObject({ nextRuns: undefined, waterDays: undefined });
   expect(w.now().activity).toBeUndefined(); // a server from before it existed
   const run = { id: "r", zone_number: 2, source: "app", user: { id: "u", name: "Ana" }, started_at: "t1", ended_at: null };
   await w.send("device", { ...garden(), activity: [run] });
   expect(w.now().activity).toEqual([{ id: "r", zoneNumber: 2, source: "app", user: { id: "u", name: "Ana" }, startedAt: "t1", endedAt: null }]);
+  const run2 = { slot: 1, name: "Lawn", starts_at: "2027-04-03T06:30:00Z", utc_offset_seconds: 0 };
+  await w.send("device", { ...garden(), id: "e", online: false, next_runs: [run2] });
+  expect(w.now().controllers[1]).toMatchObject({ id: "e", online: false, hasPlans: true });
   await w.send("device", garden("on"));
   expect(w.now().zones[1]).toMatchObject({ state: "on", endsAt: null });
   expect(w.now().zones[0]).toMatchObject({ isMaster: true, state: "unknown" }); // the firmware never reports it

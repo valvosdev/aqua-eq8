@@ -57,7 +57,7 @@ test("from sign-in to a new password, signed in at the end", async () => {
   await userEvent.type(screen.getByLabelText("Code"), "123 456{Enter}");
   await heading("Choose a new password");
   await userEvent.type(screen.getByLabelText("New password"), "a better horse{Enter}");
-  await heading("Your garden");
+  await heading("Home");
   expect(calls).toEqual([
     { path: "forgot", body: { email: "ana@example.com" } },
     { path: "verify", body: { email: "ana@example.com", code: "123456" } },

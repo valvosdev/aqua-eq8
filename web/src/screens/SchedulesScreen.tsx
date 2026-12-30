@@ -6,6 +6,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Message } from "../components/Message";
+import { TopBar } from "../components/TopBar";
 import { useVisible } from "../useVisible";
 
 /** The controller's four schedules. */
@@ -14,29 +15,28 @@ export function SchedulesScreen() {
   const { source } = useGarden();
   const { snapshot, error, retry } = useSnapshot(source, useVisible());
   return (
-    <main className="page medium">
-      <Link className="text-link" to="/dashboard">
-        {t("common.back")}
-      </Link>
-      <h1>{t("schedules.title")}</h1>
-      <p>{t("schedules.intro")}</p>
-      {error ? (
-        <Message
-          title={t("schedules.failedTitle")}
-          body={errorText(t, error)}
-          action={{ label: t("connection.retry"), busy: false, run: retry }}
-        />
-      ) : !snapshot ? (
-        <Placeholders />
-      ) : !snapshot.device ? (
-        <section className="message">
-          <h2>{t("dashboard.emptyTitle")}</h2>
-          <p>{t("dashboard.emptyBody")}</p>
-        </section>
-      ) : (
-        <List snapshot={snapshot} source={source} />
-      )}
-    </main>
+    <>
+      <TopBar title={t("schedules.title")} />
+      <main className="page medium">
+        <p>{t("schedules.intro")}</p>
+        {error ? (
+          <Message
+            title={t("schedules.failedTitle")}
+            body={errorText(t, error)}
+            action={{ label: t("connection.retry"), busy: false, run: retry }}
+          />
+        ) : !snapshot ? (
+          <Placeholders />
+        ) : !snapshot.device ? (
+          <section className="message">
+            <h2>{t("dashboard.emptyTitle")}</h2>
+            <p>{t("dashboard.emptyBody")}</p>
+          </section>
+        ) : (
+          <List snapshot={snapshot} source={source} />
+        )}
+      </main>
+    </>
   );
 }
 

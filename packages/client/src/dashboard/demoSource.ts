@@ -1,8 +1,9 @@
 import { ApiError } from "../api/error";
 import { createDemoFinder } from "../setup/finder";
-import type { Activity, DashboardSnapshot, DashboardSource, NextRun, Plan, Schedule, Zone } from "./source";
+import { hasPlans } from "../schedules/plan";
+import type { Activity, Controller, DashboardSnapshot, DashboardSource, NextRun, Plan, Schedule, WaterDay, Zone } from "./source";
 
-export const DEMO_MODES = ["normal", "offline", "failing", "empty", "loading", "error"] as const;
+export const DEMO_MODES = ["normal", "partly", "offline", "failing", "empty", "loading", "error"] as const;
 export type DemoMode = (typeof DEMO_MODES)[number];
 
 /** How long the pretend device takes to answer. */
@@ -78,11 +79,16 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
 
   function snapshot(): DashboardSnapshot {
     const now = { live: true, updatedAt: at(Date.now()) };
-    if (isEmpty) return { ...now, device: null, zones: [], nextRun: null, activity: [], schedules: [] };
+    if (isEmpty) return { ...now, controllers: [], device: null, zones: [], nextRuns: [], waterDays: [], activity: [], schedules: [] };
     const state = (zone: DemoZone): Zone["state"] => (zone.endsAt ? "on" : zone.opensAt ? "waiting" : "off");
     const busy = others.some((zone) => state(zone) !== "off");
+    const next = schedules.every(({ status }) => status === "saved") ? { nextRuns: nextRuns(schedules) } : {};
+    const controllers: Controller[] = [{ id: "demo", name: "Home garden", online, hasPlans: hasPlans({ ...next, schedules }) }];
+    if (mode === "partly") controllers.push({ id: "other", name: "Allotment", online: false, hasPlans: false });
     return {
       ...now,
+      ...next,
+      controllers,
       device: { id: "demo", name: "Home garden", online, lastSeenAt: at(online ? Date.now() : created - 3 * MINUTE) },
       zones: zones.map((zone) => ({
         number: zone.number,
@@ -92,10 +98,22 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
         maxSeconds: 3600,
         endsAt: zone.endsAt ? at(zone.endsAt) : null,
       })),
-      ...(schedules.every(({ status }) => status === "saved") ? { nextRun: nextRun(schedules) } : {}),
+      waterDays: waterDays(),
       schedules: schedules.map((schedule) => ({ ...schedule })),
       activity: activity.map((run) => ({ ...run })).sort((a, b) => b.startedAt.localeCompare(a.startedAt) || Number(b.id) - Number(a.id)).slice(0, 6),
     };
+  }
+
+  /** Made-up days, and what the zones of the demo did on top of it. */
+  function waterDays(): WaterDay[] {
+    const dateOf = (day: Date) => [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
+    return [35, 0, 48, 35, 0, 15, 0].map((minutes, i) => {
+      const day = new Date();
+      day.setDate(day.getDate() - 6 + i);
+      const runs = activity.filter((run) => dateOf(new Date(run.startedAt)) === dateOf(day));
+      const ms = runs.reduce((sum, run) => sum + (run.endedAt ? Date.parse(run.endedAt) : Date.now()) - Date.parse(run.startedAt), 0);
+      return { date: dateOf(day), seconds: minutes * 60 + Math.round(ms / 1000) };
+    });
   }
 
   /** Brings the zones up to the clock, also after a phone has slept, and wakes up for the next change. */
@@ -180,7 +198,7 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
       const saved = Date.now();
       schedules[slot - 1] = { ...next, slot, status: "waiting", waitingSince: at(saved) };
       publish();
-      if (mode !== "normal") return; // the server has it, but the controller doesn't answer
+      if (mode !== "normal" && mode !== "partly") return; // the server has it, but the controller doesn't answer
       setTimeout(() => {
         const schedule = schedules[slot - 1]!;
         if (schedule.waitingSince !== at(saved)) return;
@@ -202,8 +220,8 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
   };
 }
 
-/** The first start after now, by the clock of this phone or browser. */
-function nextRun(schedules: Schedule[]): NextRun | null {
+/** The next three starts, by the clock of this phone or browser. */
+function nextRuns(schedules: Schedule[]): NextRun[] {
   const starts = schedules.flatMap(({ slot, name, isActive, startTime, days, steps }) => {
     if (!isActive || !startTime || steps.length === 0) return [];
     const [hours, minutes] = startTime.split(":").map(Number);
@@ -215,5 +233,5 @@ function nextRun(schedules: Schedule[]): NextRun | null {
       return { slot, scheduleName: name, startsAt: start.toISOString(), utcOffsetSeconds: -start.getTimezoneOffset() * 60 };
     });
   });
-  return starts.sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0] ?? null;
+  return starts.sort((a, b) => a.startsAt.localeCompare(b.startsAt)).slice(0, 3);
 }

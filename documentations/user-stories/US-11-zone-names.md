@@ -49,9 +49,9 @@ Names are trimmed. An empty one becomes "Zone 3". Two zones may have the same na
 
 ## Screens
 
-- "Rename zones" with the zones on the dashboard opens a page with a field for each zone, labelled with its number.
+- "Rename zones" on the Garden page opens a page with a field for each zone, labelled with its number.
 - A zone without a name of its own has an empty field.
-- Saving returns to the dashboard.
+- Saving returns to the Garden page.
 
 ## Data
 

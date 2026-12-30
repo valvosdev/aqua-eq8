@@ -60,7 +60,7 @@ test("passes on what the server sends", async () => {
   await w.send(snapshot);
   expect(w.heard.splice(0)).toEqual([
     ["snapshot", [{
-      id: "d", name: "Gärten", lastSeenAt: null,
+      id: "d", name: "Gärten", lastSeenAt: null, online: null,
       zones: [{ number: 3, name: "Zone 3", state: "on", isMaster: false, endsAt: "2027-04-02T06:41:10Z", maxSeconds: 3600 }],
     }]],
     ["live", true],

@@ -1,7 +1,7 @@
 import { ApiError } from "../api/error";
 import { createLiveUpdates, toCommand, toDevice, toSchedule, type Command, type Device } from "../realtime/liveUpdates";
 import type { SessionManager } from "../session/manager";
-import { samePlan } from "../schedules/plan";
+import { hasPlans, samePlan } from "../schedules/plan";
 import type { DashboardSnapshot, DashboardSource } from "./source";
 
 /** How often to ask for a command's result, in case live updates don't bring it. */
@@ -31,12 +31,14 @@ export function createApiSource({ request, open }: Pick<SessionManager, "request
   function snapshot(known: Device[]): DashboardSnapshot {
     const device = known[0];
     return {
-      device: device ? { id: device.id, name: device.name, online: null, lastSeenAt: device.lastSeenAt } : null,
+      controllers: known.map((each) => ({ id: each.id, name: each.name, online: each.online, hasPlans: hasPlans(each) })),
+      device: device ? { id: device.id, name: device.name, online: device.online, lastSeenAt: device.lastSeenAt } : null,
       // The firmware says nothing when the master valve opens or closes. "Off" would be wrong while another zone runs.
       zones: device?.zones.map((zone) => (zone.isMaster ? { ...zone, state: "unknown" } : zone)) ?? [],
       activity: device ? device.activity : [],
       schedules: device ? device.schedules : [],
-      ...(device && "nextRun" in device ? { nextRun: device.nextRun } : {}),
+      nextRuns: device?.nextRuns,
+      waterDays: device?.waterDays,
       live: isLive,
       updatedAt: new Date(heardAt).toISOString(),
     };
@@ -204,7 +206,7 @@ export function createApiSource({ request, open }: Pick<SessionManager, "request
       devices = devices?.map((each) => {
         const known = each.schedules?.find((schedule) => schedule.slot === slot);
         if (each.id !== device.id || !known || samePlan(known, saved)) return each;
-        const { nextRun: _old, ...rest } = each;
+        const { nextRuns: _old, ...rest } = each;
         return { ...rest, schedules: each.schedules?.map((schedule) => (schedule.slot === slot ? saved : schedule)) };
       });
       publish();

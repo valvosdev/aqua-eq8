@@ -16,10 +16,19 @@ export interface Colors {
   /** Water is running. Never the only sign of it: always with a word or an icon. */
   water: string;
   waterSoft: string;
-  /** The dot next to "Controller online". */
+  /** The dot in the bar at the top. Yellow is too light to be seen alone, so it has a darker edge. */
   online: string;
+  warning: string;
+  warningEdge: string;
+  alarm: string;
   danger: string;
   onDanger: string;
+  /** The main menu. */
+  menu: string;
+  onMenu: string;
+  /** Where the user is, in the main menu. */
+  menuActive: string;
+  onMenuActive: string;
 }
 
 export const colors: { light: Colors; dark: Colors } = {
@@ -36,8 +45,15 @@ export const colors: { light: Colors; dark: Colors } = {
     water: "#1a6bb0",
     waterSoft: "#e8f4fa",
     online: "#2f9455",
+    warning: "#f5c518",
+    warningEdge: "#a07400",
+    alarm: "#d92d20",
     danger: "#c62b29",
     onDanger: "#ffffff",
+    menu: "#1b2a21",
+    onMenu: "#ffffff",
+    menuActive: "#d3e67a",
+    onMenuActive: "#1b2a21",
   },
   dark: {
     background: "#14211b",
@@ -52,8 +68,15 @@ export const colors: { light: Colors; dark: Colors } = {
     water: "#86bff5",
     waterSoft: "#17344a",
     online: "#5fc987",
+    warning: "#f5c518",
+    warningEdge: "#f5c518",
+    alarm: "#ff5c50",
     danger: "#ffb4ab",
     onDanger: "#3d0a07",
+    menu: "#2b4035",
+    onMenu: "#edefeb",
+    menuActive: "#d3e67a",
+    onMenuActive: "#1b2a21",
   },
 };
 

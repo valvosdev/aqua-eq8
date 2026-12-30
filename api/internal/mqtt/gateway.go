@@ -52,10 +52,16 @@ func (g *Gateway) Start(handle func(context.Context, watering.Event) error) erro
 		g.events[i] = make(chan watering.Event, eventsWaiting)
 		g.wg.Go(func() { g.work(ctx, g.events[i], handle) })
 	}
-	client, err := Connect(ctx, g.options, g.logger, []string{"$share/" + g.group + "/" + stateTopics, "$share/" + g.group + "/" + scheduleTopics}, func(topic string, payload []byte) {
+	// The status isn't shared: the broker repeats retained messages only to an ordinary subscription, and hearing them in
+	// every replica changes nothing.
+	topics := []string{"$share/" + g.group + "/" + stateTopics, "$share/" + g.group + "/" + scheduleTopics, statusTopics}
+	client, err := Connect(ctx, g.options, g.logger, topics, func(topic string, payload []byte) {
 		e, ok := parseState(topic, payload)
 		if !ok {
 			e, ok = parseSchedule(topic, payload)
+		}
+		if !ok {
+			e, ok = parseStatus(topic, payload)
 		}
 		if !ok {
 			g.logger.Warn("unknown message from a device", "topic", topic, "bytes", len(payload))

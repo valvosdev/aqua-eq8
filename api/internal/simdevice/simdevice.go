@@ -49,7 +49,10 @@ type step struct {
 	Time int `json:"time"`
 }
 
-type message struct{ topic, payload string }
+type message struct {
+	topic, payload string
+	retained       bool
+}
 
 type Device struct {
 	o      Options
@@ -82,9 +85,11 @@ func Start(ctx context.Context, broker mqtt.Options, o Options, logger *slog.Log
 		d.slots[0].Steps = append(d.slots[0].Steps, step{z, 420})
 	}
 	broker.ClientID = "esp32-device-" + o.Device
+	broker.Will = &mqtt.Message{Topic: d.prefix + "status", Payload: []byte(`{"online":false}`)}
 	broker.OnConnected = func() {
 		d.mu.Lock()
 		defer d.mu.Unlock()
+		d.post(message{"status", `{"online":true}`, true})
 		for i := range d.slots {
 			d.reportSchedule(i, "connect")
 		}
@@ -199,7 +204,7 @@ func (d *Device) reportSchedule(slot int, why string) {
 		TZ  string `json:"tz"`
 		schedule
 	}{why, "", s})
-	d.post(fmt.Sprintf("state/schedule/%d", slot), string(payload))
+	d.post(message{topic: fmt.Sprintf("state/schedule/%d", slot), payload: string(payload)})
 }
 
 // watchClock starts what is due. Two schedules at the same minute: only the first runs.
@@ -314,12 +319,12 @@ func (d *Device) after(zone int, wait time.Duration, then func(int)) {
 
 func (d *Device) event(name string, channel int) {
 	d.logger.Info("simulated device", "event", name, "channel", channel)
-	d.post("state", fmt.Sprintf(`{"event":"%s","channel":%d}`, name, channel))
+	d.post(message{topic: "state", payload: fmt.Sprintf(`{"event":"%s","channel":%d}`, name, channel)})
 }
 
-func (d *Device) post(topic, payload string) {
+func (d *Device) post(m message) {
 	select {
-	case d.outbox <- message{topic, payload}:
+	case d.outbox <- m:
 	default: // the firmware drops them too
 	}
 }
@@ -330,7 +335,11 @@ func (d *Device) send(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case m := <-d.outbox:
-			if err := d.client.Publish(ctx, d.prefix+m.topic, []byte(m.payload)); err != nil && ctx.Err() == nil {
+			publish := d.client.Publish
+			if m.retained {
+				publish = d.client.PublishRetained
+			}
+			if err := publish(ctx, d.prefix+m.topic, []byte(m.payload)); err != nil && ctx.Err() == nil {
 				d.logger.Warn("not sent", "topic", m.topic, "error", err)
 			}
 		}

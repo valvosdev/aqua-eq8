@@ -80,7 +80,7 @@ contract.
   the bottom.
 - **Web**: the same order, zones in two columns that narrow to one, activity beside them. "Stop all" stays at the bottom of the window.
 - Starting a zone asks for 5, 10, 20, 30 or 60 minutes.
-- "Account", at the top, leads to a small page with the user's name, email and "Log out".
+- "Profile", in the [main menu](US-13-main-menu.md), leads to a small page with the user's name, email and "Log out".
 - Zone names are demo names such as "Front lawn" and "Roses".
 
 ## Data

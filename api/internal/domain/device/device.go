@@ -38,13 +38,16 @@ type Device struct {
 	Name               string
 	MasterDelaySeconds int
 	LastSeenAt         *time.Time
-	Zones              []Zone
-	Schedules          []Schedule
+	// Online says whether it is connected to the broker. Nil: its firmware doesn't report that.
+	Online    *bool
+	Zones     []Zone
+	Schedules []Schedule
 	// TimeZone is a POSIX string. Nil until the device reports its schedules.
 	TimeZone *string
-	// NextRun is the next start of a schedule. Nil without NextRunKnown says nothing. Only the reads for users fill both.
-	NextRun      *Run `gorm:"-"`
-	NextRunKnown bool `gorm:"-"`
+	// NextRuns are the next starts of its schedules, soonest first. Nil: not known. Only the reads for users fill it.
+	NextRuns []Run `gorm:"-"`
+	// WaterDays says how much it watered on each of the last days, oldest first. Only the reads for users fill it.
+	WaterDays []WaterDay `gorm:"-"`
 	// Activity holds the last runs, newest first. Only the reads for users fill it.
 	Activity []ZoneRun `gorm:"-"`
 }

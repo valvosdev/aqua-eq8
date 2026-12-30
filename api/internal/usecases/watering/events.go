@@ -18,6 +18,8 @@ type Event struct {
 	Kind EventKind
 	// Schedule comes with ScheduleReported.
 	Schedule *ScheduleReport
+	// Online comes with StatusReported.
+	Online bool
 }
 
 type EventKind int
@@ -27,6 +29,8 @@ const (
 	ZoneOff
 	MasterChanged
 	ScheduleReported
+	// StatusReported: the device connected, or the broker lost it. The broker repeats the last one whenever the API connects.
+	StatusReported
 )
 
 // HandleEvent records what a device reported and settles the commands it answers. The events of one device must come one
@@ -38,6 +42,9 @@ func (s *ServiceImpl) HandleEvent(ctx context.Context, e Event) error {
 			return err
 		}
 		now := s.now()
+		if e.Kind == StatusReported {
+			return statusReported(ctx, tx, d, e.Online, now)
+		}
 		if err := tx.SaveSeen(ctx, d.ID, now); err != nil {
 			return err
 		}
@@ -65,6 +72,19 @@ func (s *ServiceImpl) HandleEvent(ctx context.Context, e Event) error {
 		return nil
 	}
 	return err
+}
+
+// statusReported keeps what is new. A device that goes offline was seen until now; one that already was offline wasn't.
+func statusReported(ctx context.Context, tx Store, d *device.Device, online bool, now time.Time) error {
+	if d.Online != nil && *d.Online == online {
+		return nil
+	}
+	if online || d.Online != nil {
+		if err := tx.SaveSeen(ctx, d.ID, now); err != nil {
+			return err
+		}
+	}
+	return tx.SaveOnline(ctx, d.ID, online)
 }
 
 func zoneOpened(ctx context.Context, tx Store, z *device.Zone, open []device.Command, now time.Time) error {

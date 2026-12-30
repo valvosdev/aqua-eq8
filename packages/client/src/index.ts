@@ -4,15 +4,16 @@ export { register, resendCode, verifyEmail, type Registration, type SignUpInput 
 export { login, type Session } from "./api/session";
 export { createDemoSource, DEMO_MODES, type DemoMode } from "./dashboard/demoSource";
 export { createApiSource } from "./dashboard/apiSource";
-export { GardenProvider, useGarden } from "./dashboard/GardenContext";
+export { GardenProvider, useGarden, useGardenSnapshot } from "./dashboard/GardenContext";
 export { useSnapshot } from "./dashboard/useSnapshot";
-export type { Activity, DashboardSnapshot, DashboardSource, NextRun, Plan, Schedule, Zone, ZoneState } from "./dashboard/source";
+export type { Activity, Controller, DashboardSnapshot, DashboardSource, NextRun, Plan, Schedule, WaterDay, Zone, ZoneState } from "./dashboard/source";
 export {
   DEFAULT_DURATION_MINUTES, DURATIONS_MINUTES, useDashboard,
   type ZoneChange, type ZoneStatus, type ZoneView,
 } from "./dashboard/useDashboard";
 export { formatTimeLeft, icons, stateIcon, statusText, zoneIcon, type IconName, type StateIcon, type ZoneIcon } from "./dashboard/zoneLook";
 export { describeActivity, formatDuration } from "./dashboard/describeActivity";
+export { describeConnection, describeControllers, describeRun, describeWaterDays, type ControllersTone, type WaterBar } from "./dashboard/overview";
 export { formatClock, formatControllerWhen, formatWhen, isElsewhere } from "./dashboard/when";
 export { describeDays, describePlan, findOverlap, isSetUp, totalSeconds, UNCONFIRMED_MS, WEEK, zoneName, type Overlap } from "./schedules/plan";
 export { maxMinutes, useScheduleForm, type FormStep, type ScheduleField } from "./schedules/useScheduleForm";
