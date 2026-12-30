@@ -16,6 +16,8 @@ export { formatClock, formatControllerWhen, formatWhen, isElsewhere } from "./da
 export { describeDays, describePlan, findOverlap, isSetUp, totalSeconds, UNCONFIRMED_MS, WEEK, zoneName, type Overlap } from "./schedules/plan";
 export { maxMinutes, useScheduleForm, type FormStep, type ScheduleField } from "./schedules/useScheduleForm";
 export { useZoneNames } from "./zones/useZoneNames";
+export type { ControllerFinder, ControllerLink, ControllerSettings, WifiNetwork } from "./setup/finder";
+export { useControllerSetup, type SetupField, type SetupStep } from "./setup/useControllerSetup";
 export { useScheduleSwitch } from "./schedules/useScheduleSwitch";
 export { ForgotPasswordFlow, useForgotPassword } from "./forgotPassword/ForgotPasswordFlow";
 export {

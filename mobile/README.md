@@ -14,6 +14,22 @@ npm run mobile     # then press i for iOS or a for Android
 The app opens in Expo Go. It looks for the API on the computer that serves it, port 4020, so [start the API](../api/README.md) too. A phone
 on the same network works as well.
 
+## Bluetooth
+
+Setting up a real controller needs a library that Expo Go doesn't contain, so build the app itself. A simulator has no Bluetooth: use a
+phone, connected by cable.
+
+```bash
+npx expo run:ios --device       # in mobile/; needs an Apple account in Xcode for signing
+npx expo run:android --device
+```
+
+This creates `ios/` and `android/`, which git ignores. It also changes `ios` and `android` under `scripts` in `package.json`: leave that out
+of a commit. Without Bluetooth, choose "No controller" on the dashboard of a development build and set up a pretend one, with the PIN
+12345678.
+
+The API must know the address of the broker as controllers reach it: `AQUA_DEVICE_MQTT_URL`.
+
 ## Profiles
 
 | Profile | App id | API |

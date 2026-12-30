@@ -33,7 +33,8 @@ flowchart TD
 | `account` 🟢 basic | Accounts, members, roles | US-01 |
 | `mailer` 🟢 | Sends codes and the "password changed" notice. One interface with Brevo, SMTP and console versions ([email](deployment.md#email)) | US-01 |
 | `watering` 🟢 | Reads devices and zones; validates, stores, sends and settles commands; closes zones on time; stores and syncs schedules | US-05, US-09 |
-| `device` 🟣 | Settings, claiming. Until then `cmd/device` adds a device | Later |
+| `pairing` 🟢 | Adds an account's controller, and says what the app must tell it during setup. `cmd/device` still adds one by hand | US-12 |
+| `device` 🟣 | Settings | Later |
 | `realtime` 🟢 | Changes through Redis to the open streams | US-06 |
 
 ## REST API
@@ -53,6 +54,7 @@ Base path `/api/v1`. JSON in `snake_case`, times in UTC (RFC 3339), ids are UUID
 | `POST /auth/password/forgot/verify` | Public | US-03 |
 | `POST /auth/password/reset` | Reset token | US-03 |
 | `GET /devices`, `GET /devices/{id}` | Member | US-05 |
+| `POST /devices`, `POST /devices/{id}/setup` | Owner | US-12 |
 | `POST /devices/{id}/zones/{n}/commands` | Owner, operator | US-05 |
 | `POST /devices/{id}/stop` | Owner, operator | US-05 |
 | `PATCH /devices/{id}/zones` | Owner, operator | US-11 |

@@ -76,7 +76,7 @@ function Garden({ source }: { source: DashboardSource }) {
     return (
       <section className="message">
         <h2>{t("dashboard.emptyTitle")}</h2>
-        <p>{t("dashboard.emptyBody")}</p>
+        <p>{t(session?.account.role === "OWNER" ? "dashboard.emptyBodyWeb" : "dashboard.emptyBodyMember")}</p>
       </section>
     );
   }

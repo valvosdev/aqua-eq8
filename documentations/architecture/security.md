@@ -61,7 +61,9 @@ Today 🟢:
 - The broker configuration has **no access rules**. Anyone holding that certificate can read and command every device.
 - The firmware **doesn't check the broker's name** (`skip_cert_common_name_check`).
 - Secure Boot and Flash Encryption are off, so the key can be read from a device's flash.
-- The BLE setup PIN is the same on every device and printed in the source.
+- The BLE setup PIN is the same on every device and printed in the source. Whoever is in range while a controller waits for setup can
+  take it. The session itself is encrypted (SRP6a, AES-GCM), so nobody can read the Wi-Fi password on the way.
+- The app doesn't store the Wi-Fi name or password, and the server never gets them. The controller keeps both, readable in its flash.
 - The broker also opens port 9001 (WebSocket) **without TLS**. Nothing uses it.
 
 This is acceptable for one owner's devices on a private network. It isn't for a second customer, and paid hosting depends on fixing it.

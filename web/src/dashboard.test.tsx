@@ -130,6 +130,7 @@ test("offline: last known states, and controls that say why they don't work", as
 test("empty, loading and error", async () => {
   await open("empty");
   expect(screen.getByRole("heading", { name: "No controller yet" })).toBeVisible();
+  expect(screen.getByText(/with the phone app, which connects to it over Bluetooth/)).toBeVisible();
   await user.selectOptions(screen.getByLabelText("Demo state"), "loading");
   await pass(5_000);
   expect(screen.getByTestId("placeholders").querySelectorAll(".zone")).toHaveLength(8);

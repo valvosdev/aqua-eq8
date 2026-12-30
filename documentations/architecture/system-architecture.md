@@ -132,6 +132,8 @@ to test.
 | D15 | No Cloudflare for now: a plain public entry for production | Fewer moves now; the host names still fit Cloudflare later | No Cloudflare: Decided 29 Dec 2026; entry server proposed |
 | D16 | Schedules have weekdays | Watering every day is rarely right | Decided 29 Dec 2026 |
 | D17 | The app's schedules replace what a controller has. On the first connection with the new firmware, old ones are cleared | One truth; the old ones were typed by hand | Decided 29 Dec 2026 |
+| D18 | The server makes up a controller's ids, and the app gives them to it over Bluetooth. No claim code: being next to a waiting controller and knowing its PIN is the proof | Nothing to register at the factory; works the same for people who build their own | Proposed; built in US-12 |
+| D19 | The app doesn't store the user's Wi-Fi name or password, and the server never gets them | Only the controller needs them | Decided 30 Dec 2026 |
 
 ## Open questions
 
@@ -139,7 +141,7 @@ to test.
 | --- | --- | --- | --- |
 | ~~O1~~ | ~~Which email provider?~~ | Answered: Brevo, D11 | |
 | ~~O2~~ | ~~Public hostnames~~ | Answered: `valvos.dev`, D13 | |
-| 🟠 O3 | How does an account claim a device? | A claim code on the device label, entered or scanned during BLE setup | Device pairing story |
+| ~~O3~~ | ~~How does an account claim a device?~~ | Answered: being next to it and knowing its PIN, D18 | |
 | 🟠 O4 | How do devices get firmware updates and new certificates? | OTA over HTTPS; the partition table already has two app slots | Before [FW-04](../findings/firmware-2026-12.md) is due |
 | 🟠 O5 | Which language(s) do the apps ship in? | English first, with all text in translation files | US-01 screens |
 | 🟠 O6 | Is MIT still the right licence for everything? | See below | Before outside contributions |

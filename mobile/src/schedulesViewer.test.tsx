@@ -17,6 +17,7 @@ test("a viewer only looks", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Normal" }));
   await screen.findByText("Home garden");
   expect(screen.queryByRole("button", { name: "Rename zones" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Set up again" })).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: "Schedules" }));
   expect(await screen.findByText("Morning lawns")).toBeTruthy();
   expect(screen.getByText("You can look at the schedules, but not change them.")).toBeTruthy();

@@ -34,6 +34,7 @@ var Module = fx.Options(
 		func(s authentication.AuthService) khttp.SessionChecker { return s },
 		http.AsHTTPHandler(v1.NewAuthHandler),
 		http.AsHTTPHandler(v1.NewDeviceHandler),
+		http.AsHTTPHandler(v1.NewPairingHandler),
 		func() v1.StreamTimes { return v1.DefaultStreamTimes },
 		http.AsHTTPHandler(v1.NewStreamHandler),
 	),

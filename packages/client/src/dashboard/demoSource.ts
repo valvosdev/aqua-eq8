@@ -1,4 +1,5 @@
 import { ApiError } from "../api/error";
+import { createDemoFinder } from "../setup/finder";
 import type { Activity, DashboardSnapshot, DashboardSource, NextRun, Plan, Schedule, Zone } from "./source";
 
 export const DEMO_MODES = ["normal", "offline", "failing", "empty", "loading", "error"] as const;
@@ -10,6 +11,8 @@ const ANSWER_MS = 400;
 const NO_ANSWER_MS = 5_000;
 /** How long the pretend device takes to confirm a schedule. */
 const CONFIRM_MS = 1_500;
+/** How long a pretend controller takes from the Wi-Fi to its first report. */
+const FIRST_REPORT_MS = 2_000;
 /** The firmware's pause between opening the master valve and the zone. */
 const MASTER_DELAY_MS = 5_000;
 const MINUTE = 60_000;
@@ -37,6 +40,7 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
   const listeners = new Set<(snapshot: DashboardSnapshot) => void>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let activity: Activity[] = [];
+  let isEmpty = mode === "empty";
 
   const plan = (name: string, startTime: string | null, days: number[], steps: [zone: number, minutes: number][], isActive = true): Plan => ({
     name, startTime, days, isActive, pauseSeconds: 20, steps: steps.map(([zoneNumber, minutes]) => ({ zoneNumber, seconds: minutes * 60 })),
@@ -74,7 +78,7 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
 
   function snapshot(): DashboardSnapshot {
     const now = { live: true, updatedAt: at(Date.now()) };
-    if (mode === "empty") return { ...now, device: null, zones: [], nextRun: null, activity: [], schedules: [] };
+    if (isEmpty) return { ...now, device: null, zones: [], nextRun: null, activity: [], schedules: [] };
     const state = (zone: DemoZone): Zone["state"] => (zone.endsAt ? "on" : zone.opensAt ? "waiting" : "off");
     const busy = others.some((zone) => state(zone) !== "off");
     return {
@@ -184,6 +188,16 @@ export function createDemoSource(mode: DemoMode = "normal"): DashboardSource {
         publish();
       }, CONFIRM_MS);
     },
+    prepareSetup: async () => {
+      await sleep(ANSWER_MS);
+      return {};
+    },
+    finder: createDemoFinder(() => {
+      setTimeout(() => {
+        isEmpty = false;
+        publish();
+      }, FIRST_REPORT_MS);
+    }),
     stopAll: () => command(() => others.forEach((zone) => close(zone, Date.now()))),
   };
 }

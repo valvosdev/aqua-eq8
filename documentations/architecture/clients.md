@@ -46,7 +46,7 @@ are shared, so the two apps can't disagree about them.
 | Forgot password | Yes | Yes | US-03 |
 | Dashboard | Yes | Yes | US-04, US-07 |
 | Account, sign out | Yes | Yes | US-02, US-04 |
-| Add a device over BLE | Yes | No | Later |
+| Set up a controller over Bluetooth | Yes | Points to the phone app | US-12 |
 | Schedules | Yes | Yes | US-10 |
 | Zone names | Yes | Yes | US-11 |
 | Management functions | No | Yes | Later, to be specified |
@@ -79,6 +79,17 @@ An unfinished sign-up survives a reload on the web, in `sessionStorage` for that
 the app before the code is entered, the user signs up again. The access token is never stored.
 
 A password reset is kept in memory only, for as long as one of its three steps is open. A reload starts it again.
+
+## Setting up a controller
+
+`useControllerSetup` in `packages/client/src/setup/` holds the steps. It talks to a `ControllerFinder`: `mobile/src/bluetoothFinder.ts` for
+real controllers, or the pretend ones of the demo. The Bluetooth part is Espressif's own library for each phone, wrapped by
+`@orbital-systems/react-native-esp-idf-provisioning`. It isn't in Expo Go, so real setup needs a
+[development build](../../mobile/README.md#bluetooth).
+
+**The Wi-Fi name and password exist only in the state of that hook**, and go only to the controller. Don't store, log or send them, don't
+put them in an address or an error, and never switch on the library's logs: on iOS they contain both. `mobile/src/setup.test.tsx` checks
+storage, network and console.
 
 ## Live data
 

@@ -27,6 +27,7 @@ Code, firmware and drawings are open. Anyone can run their own instance. For peo
 | `AQUA_SIGNUP_MODE` | `open`, `first_user`, `closed` | `first_user` |
 | `AQUA_MAIL_TRANSPORT` | `console`, `smtp`, `brevo` | `console` |
 | `AQUA_PUBLIC_API_URL`, `AQUA_PUBLIC_APP_URL` | URLs | `http://localhost:…` |
+| `AQUA_DEVICE_MQTT_URL` | The broker as controllers reach it, `mqtts://…` | Empty: the app can't add controllers |
 
 ## Email
 

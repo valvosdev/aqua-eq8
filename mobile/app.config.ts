@@ -27,10 +27,24 @@ const config: ExpoConfig = {
   orientation: "portrait",
   userInterfaceStyle: "automatic",
   ios: { bundleIdentifier: profile.id, supportsTablet: true },
-  android: { package: profile.id },
+  android: {
+    package: profile.id,
+    // The Bluetooth library asks for these too, but only its Wi-Fi way of setting up needs them.
+    blockedPermissions: ["ACCESS_COARSE_LOCATION", "ACCESS_WIFI_STATE", "CHANGE_WIFI_STATE", "CHANGE_NETWORK_STATE"].map(
+      (name) => `android.permission.${name}`,
+    ),
+  },
   plugins: [
     "expo-router",
     "expo-secure-store", // keeps the refresh token out of Android backups
+    [
+      "@orbital-systems/react-native-esp-idf-provisioning",
+      {
+        transport: "ble",
+        neverForLocation: true,
+        bluetoothAlwaysPermission: "Aqua:eq8 uses Bluetooth to find your controller and connect it to your Wi-Fi.",
+      },
+    ],
     ["expo-splash-screen", { backgroundColor: "#f4f6f5", dark: { backgroundColor: "#101614" } }],
   ],
 };

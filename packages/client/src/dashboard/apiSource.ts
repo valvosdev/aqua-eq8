@@ -167,6 +167,26 @@ export function createApiSource({ request, open }: Pick<SessionManager, "request
       );
       publish();
     },
+    async prepareSetup(name, timeZone) {
+      let device = devices?.[0];
+      if (!device) {
+        try {
+          device = toDevice(await request("POST", "/api/v1/devices", { name }));
+        } catch (error) {
+          // Added a moment ago, here or on another phone.
+          if (!(error instanceof ApiError && error.code === "device_exists")) throw error;
+          const body = await request<{ devices: unknown[] }>("GET", "/api/v1/devices");
+          device = body.devices.map(toDevice)[0];
+          if (!device) throw error;
+        }
+        const added = device;
+        if (!devices?.some(({ id }) => id === added.id)) {
+          devices = [...(devices ?? []), added];
+          publish();
+        }
+      }
+      return request("POST", `/api/v1/devices/${device.id}/setup`, { time_zone: timeZone });
+    },
     async saveSchedule(slot, plan) {
       const device = devices?.[0];
       if (!device) throw new ApiError("device_not_found", 404);

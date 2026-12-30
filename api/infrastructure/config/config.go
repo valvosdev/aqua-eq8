@@ -112,6 +112,8 @@ type (
 		KeyFile  string `env:"AQUA_MQTT_KEY_FILE"`
 		// ServerName is the name in the broker's certificate, when it differs from the host in Address.
 		ServerName string `env:"AQUA_MQTT_SERVER_NAME"`
+		// DeviceURL is the broker's address as controllers reach it. Empty: the app can't add controllers.
+		DeviceURL string `env:"AQUA_DEVICE_MQTT_URL"`
 	}
 
 	metrics struct {
@@ -178,6 +180,13 @@ func (c *Config) problems() (out []string) {
 		}
 		if (c.MQTT.CertFile == "") != (c.MQTT.KeyFile == "") {
 			out = append(out, "AQUA_MQTT_CERT_FILE and AQUA_MQTT_KEY_FILE only work together")
+		}
+	}
+	if c.MQTT.DeviceURL != "" {
+		// The device has room for 255 characters. All settings together must fit in one Bluetooth message of 512.
+		u, err := url.Parse(c.MQTT.DeviceURL)
+		if err != nil || u.Scheme != "mqtts" || u.Hostname() == "" || u.User != nil || len(c.MQTT.DeviceURL) > 128 {
+			out = append(out, "AQUA_DEVICE_MQTT_URL must look like mqtts://broker.example.com:8883, with up to 128 characters")
 		}
 	}
 	if c.HTTP.AppURL != "" {

@@ -46,7 +46,7 @@ function Top({ mode, onMode }: { mode?: DemoMode; onMode: (mode?: DemoMode) => v
         {t("dashboard.title")}
       </Text>
       {mode && (
-        <View style={styles.demo}>
+        <View style={styles.wrap}>
           <Text size="sm" bold style={[styles.badge, { borderColor: theme.textMuted }]}>
             {t("demo.label")}
           </Text>
@@ -54,7 +54,7 @@ function Top({ mode, onMode }: { mode?: DemoMode; onMode: (mode?: DemoMode) => v
         </View>
       )}
       {__DEV__ && (
-        <View style={styles.demo} accessibilityLabel={t("demo.state")}>
+        <View style={styles.wrap} accessibilityLabel={t("demo.state")}>
           <Button kind="link" label={t("demo.modes.off")} disabled={!mode} onPress={() => onMode()} />
           {DEMO_MODES.map((each) => (
             <Button key={each} kind="link" label={t(`demo.modes.${each}`)} disabled={each === mode} onPress={() => onMode(each)} />
@@ -70,6 +70,7 @@ function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
   const theme = useTheme();
   const { session } = useAuth();
   const router = useRouter();
+  const isOwner = session?.account.role === "OWNER";
   const say = (changes: ZoneChange[]) =>
     AccessibilityInfo.announceForAccessibility(
       changes.map(({ zone, status }) => t("zone.changed", { zone, status: t(`zone.status.${status}`) })).join(". "),
@@ -97,7 +98,8 @@ function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
             <Text size="lg" bold accessibilityRole="header">
               {t("dashboard.emptyTitle")}
             </Text>
-            <Text>{t("dashboard.emptyBody")}</Text>
+            <Text>{t(isOwner ? "dashboard.emptyBody" : "dashboard.emptyBodyMember")}</Text>
+            {isOwner && <Button label={t("setup.add")} onPress={() => router.push("/setup")} />}
           </Card>
         )}
         {device && snapshot && (
@@ -140,9 +142,12 @@ function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
                 <Text>{t("dashboard.offlineNote")}</Text>
               </Card>
             )}
-            {session?.account.role !== "VIEWER" && (
-              <Button kind="link" label={t("zoneNames.open")} onPress={() => router.push("/zones")} />
-            )}
+            <View style={styles.wrap}>
+              {session?.account.role !== "VIEWER" && (
+                <Button kind="link" label={t("zoneNames.open")} onPress={() => router.push("/zones")} />
+              )}
+              {isOwner && <Button kind="link" label={t("setup.again")} onPress={() => router.push("/setup")} />}
+            </View>
             <Grid>
               {zones.map((zone) => (
                 <ZoneTile
@@ -267,7 +272,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { gap: spacing.md, padding: spacing.md },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  demo: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: spacing.md },
+  wrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: spacing.md },
   badge: { paddingHorizontal: spacing.sm, borderWidth: 1, borderRadius: radius.sm },
   online: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   words: { flexShrink: 1 },

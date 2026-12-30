@@ -1,3 +1,5 @@
+import type { ControllerFinder, ControllerSettings } from "../setup/finder";
+
 /** `waiting`: the master valve is opening first. `unknown`: the controller doesn't report it. */
 export type ZoneState = "off" | "waiting" | "on" | "unknown";
 
@@ -97,4 +99,11 @@ export interface DashboardSource {
   renameZones(names: Record<number, string>): Promise<void>;
   /** Replaces a schedule. It resolves once the server has it, which passes it on to the controller. */
   saveSchedule(slot: number, plan: Plan): Promise<void>;
+  /**
+   * What a controller has to be told so that it becomes the one in this account. An account without one gets it now, with
+   * this name. `timeZone` is a name such as "Europe/London".
+   */
+  prepareSetup(name: string, timeZone: string): Promise<ControllerSettings>;
+  /** The demo brings its own pretend controllers. */
+  finder?: ControllerFinder;
 }

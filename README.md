@@ -342,7 +342,9 @@ All device provisioning is performed through Bluetooth Low Energy.
 
 ### Provisioning Flow
 
-text Power Device       ↓ Press Status Button       ↓ BLE Pairing       ↓ Mobile App       ↓ Send WiFi Credentials       ↓ Connect to Network       ↓ Register with Backend       ↓ MQTT Connected 
+A new controller waits for setup as soon as it has power. One that was set up before does so after holding the status button for 10 seconds,
+which erases its settings. The phone app then gives it the Wi-Fi and its account: see
+[US-12](documentations/user-stories/US-12-add-controller.md).
 
 ---
 

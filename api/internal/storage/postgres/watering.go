@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/valvosdev/aqua-eq8/api/internal/domain/device"
+	"github.com/valvosdev/aqua-eq8/api/internal/usecases/pairing"
 	"github.com/valvosdev/aqua-eq8/api/internal/usecases/watering"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -17,7 +18,10 @@ const activityLength = 10
 // WateringStore keeps devices, zones and commands in PostgreSQL.
 type WateringStore struct{ db *gorm.DB }
 
-var _ watering.Store = (*WateringStore)(nil)
+var (
+	_ watering.Store = (*WateringStore)(nil)
+	_ pairing.Store  = (*WateringStore)(nil)
+)
 
 func NewWateringStore(db *gorm.DB) *WateringStore { return &WateringStore{db} }
 
@@ -25,9 +29,29 @@ func (s *WateringStore) InTx(ctx context.Context, fn func(watering.Store) error)
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return fn(&WateringStore{tx}) })
 }
 
-// AddDevice saves a new device with its zones. It isn't part of watering.Store: only cmd/device adds devices.
+// AddDevice saves a new device with its zones. It isn't part of watering.Store: only cmd/device adds devices this way.
 func (s *WateringStore) AddDevice(ctx context.Context, d *device.Device) error {
 	return wrap("add device", s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return tx.Create(d).Error }))
+}
+
+// AddFirstDevice does the same for an account without a device. Otherwise it returns pairing.ErrDeviceExists.
+func (s *WateringStore) AddFirstDevice(ctx context.Context, d *device.Device) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Locking the account: two requests at once must not both find no device.
+		var a struct{ ID uuid.UUID }
+		err := tx.Table("accounts").Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", d.AccountID).Select("id").Take(&a).Error
+		if err != nil {
+			return wrap("lock account", err)
+		}
+		var count int64
+		if err := tx.Model(&device.Device{}).Where("account_id = ?", d.AccountID).Count(&count).Error; err != nil {
+			return wrap("count devices", err)
+		}
+		if count > 0 {
+			return pairing.ErrDeviceExists
+		}
+		return wrap("add device", tx.Create(d).Error)
+	})
 }
 
 func byNumber(db *gorm.DB) *gorm.DB { return db.Order("number") }

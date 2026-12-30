@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@aqua-eq8/client": "*",
+    "@orbital-systems/react-native-esp-idf-provisioning": "0.8.0",
     "@tanstack/react-query": "^5.109.0",
     "expo": "~58.1.5",
     "expo-constants": "~58.0.16",

@@ -8,6 +8,8 @@ interface Props {
   busy?: boolean;
   /** Not possible right now, such as during a countdown. The label says why. */
   disabled?: boolean;
+  /** The chosen one of several. */
+  selected?: boolean;
   /** `secondary` has an outline, `link` is only text, `danger` stops something. */
   kind?: "primary" | "secondary" | "link" | "danger";
   /** What a screen reader says, when the label alone isn't clear. It should contain the label. */
@@ -18,7 +20,7 @@ interface Props {
   onPress: () => void;
 }
 
-export function Button({ label, busy = false, disabled = false, kind = "primary", accessibilityLabel, accessibilityHint, wide = false, onPress }: Props) {
+export function Button({ label, busy = false, disabled = false, selected, kind = "primary", accessibilityLabel, accessibilityHint, wide = false, onPress }: Props) {
   const theme = useTheme();
   const filled = kind === "primary" || kind === "danger";
   return (
@@ -26,13 +28,14 @@ export function Button({ label, busy = false, disabled = false, kind = "primary"
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ busy, disabled: busy || disabled }}
+      accessibilityState={{ busy, disabled: busy || disabled, selected }}
       disabled={busy || disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         filled && !disabled && { backgroundColor: kind === "danger" ? theme.danger : theme.primary },
         (kind === "secondary" || (filled && disabled)) && { borderWidth: 1, borderColor: theme.border },
+        selected && { borderWidth: 2, borderColor: theme.primary },
         kind === "link" && styles.link,
         wide && styles.wide,
         { opacity: pressed || busy ? 0.7 : 1 },

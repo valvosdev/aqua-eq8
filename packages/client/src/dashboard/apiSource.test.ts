@@ -196,3 +196,33 @@ test("connected only while someone listens, and old until the next connection st
   expect(w.now()).toMatchObject({ live: true, zones: [{}, { state: "off" }] });
   expect(w.server.opened).toBe(2);
 });
+
+test("setting up: adds a controller only if there is none, and hands on what the server says", async () => {
+  const settings = { tenant_id: "T", device_id: "7", mqtt_url: "mqtts://b", timezone: "UTC0", master_ch: 0, master_delay: 5 };
+  const SETUP = "POST /api/v1/devices/d/setup";
+  const setup = ["POST", "/api/v1/devices/d/setup", { time_zone: "UTC" }];
+
+  const { source, server, send, now } = await connected();
+  server.answers = { [SETUP]: settings };
+  expect(await source.prepareSetup("Garden", "UTC")).toEqual(settings);
+  expect(server.calls).toEqual([setup]);
+
+  await send("snapshot", { devices: [] });
+  server.calls.length = 0;
+  server.answers = { [SETUP]: settings, "POST /api/v1/devices": { ...garden(), last_seen_at: null } };
+  await source.prepareSetup("Garden", "UTC");
+  expect(server.calls).toEqual([["POST", "/api/v1/devices", { name: "Garden" }], setup]);
+  expect(now().device).toMatchObject({ id: "d", lastSeenAt: null });
+
+  // Another phone was faster.
+  await send("snapshot", { devices: [] });
+  server.answers = {
+    [SETUP]: settings, "POST /api/v1/devices": new ApiError("device_exists", 409), "GET /api/v1/devices": { devices: [garden()] },
+  };
+  expect(await source.prepareSetup("Garden", "UTC")).toEqual(settings);
+
+  await send("snapshot", { devices: [] });
+  server.answers = { "POST /api/v1/devices": new ApiError("setup_unavailable", 503) };
+  await expect(source.prepareSetup("Garden", "UTC")).rejects.toMatchObject({ code: "setup_unavailable" });
+  expect(now().device).toBeNull();
+});

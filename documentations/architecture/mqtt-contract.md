@@ -9,7 +9,8 @@ Legend: 🟢 exists today · 🟣 new, to be built
 stop and no maximum run time. Before [US-09](../user-stories/US-09-schedule-sync.md) there were no weekdays, no checks of schedule
 values and no schedule reports. See the [findings](../findings/firmware-2026-12.md).
 
-Every topic starts with `tenant/{tenant_id}/device/{device_id}/`. Both ids are strings of up to 63 characters stored on the device.
+Every topic starts with `tenant/{tenant_id}/device/{device_id}/`. Both ids are strings of up to 63 characters stored on the device. They
+are given to it [during setup](../user-stories/US-12-add-controller.md#what-the-firmware-expects), with the broker's address.
 
 ## Connection 🟢
 
@@ -90,8 +91,9 @@ Everything is sent with QoS 1 and not retained. `state` carries events:
 - **A schedule can be skipped or run twice.** One that is due while another runs is skipped, and of two at the same minute only the
   lowest slot runs. It runs twice if its start is in the hour that repeats when summer time ends.
 - **The status button starts slot 0.**
-- **Time zones** are POSIX strings such as `GMT0BST,M3.5.0/1,M10.5.0`, read at boot. The API computes the next
-  run from the string the device reports. Setting it from the app will mean converting from names such as `Europe/London`.
+- **Time zones** are POSIX strings such as `GMT0BST,M3.5.0/1,M10.5.0`, read at boot and after setup. The API computes the next
+  run from the string the device reports. Setup from the app sets it, converted from the phone's zone such as `Europe/London` with
+  `api/internal/domain/device/timezones.txt`. Countries change their rules: run `go generate` there now and then.
 
 ## v1 additions
 

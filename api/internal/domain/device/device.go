@@ -14,8 +14,11 @@ import (
 // ZoneCount is how many zones a controller has. They are numbered from 1.
 const ZoneCount = 8
 
-// MaxZoneName is in characters.
-const MaxZoneName = 40
+// MaxZoneName and MaxName, that of a device, are in characters.
+const (
+	MaxZoneName = 40
+	MaxName     = 40
+)
 
 type State string
 
@@ -68,13 +71,16 @@ func (d *Device) Schedule(slot int) *Schedule {
 	return nil
 }
 
-func (d *Device) HasMaster() bool {
+func (d *Device) HasMaster() bool { return d.Master() != 0 }
+
+// Master returns the number of the master zone, or 0.
+func (d *Device) Master() int {
 	for _, z := range d.Zones {
 		if z.IsMaster {
-			return true
+			return z.Number
 		}
 	}
-	return false
+	return 0
 }
 
 type Zone struct {

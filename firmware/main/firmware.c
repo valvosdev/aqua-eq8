@@ -30,14 +30,17 @@
 #define STATUS_GREEN GPIO_NUM_3
 #define STATUS_BLUE GPIO_NUM_4
 
-#define PROV_POP "12345678"
 #define PROV_PREFIX "VALVOS_AQUA8_"
 
 static const char *APP_TAG = "app_main";
 static zone_controller_handle_t global_zone_engine = NULL;
 static device_status_handle_t global_status_engine = NULL;
 
-// --- Pre-computed Cryptographic SRP6a Security 2 tokens for PIN "12345678" ---
+// True while the phone is setting this device up and hasn't given it Wi-Fi details that work. Only the event task uses it,
+// after app_main set it.
+static bool s_waiting_for_wifi = false;
+
+// SRP6a salt and verifier for the user name "valvos" and the PIN "12345678". Whoever sets up a device needs both.
 static const char sec2_salt[] = {
     0xd2, 0xb4, 0xeb, 0xd0, 0x44, 0x6c, 0x03, 0x78, 0x24, 0x93, 0x21, 0x53, 0x33, 0xf3, 0x07, 0x61};
 
@@ -67,6 +70,13 @@ static const char sec2_verifier[] = {
     0xe3, 0x0e, 0xb3, 0x40, 0xff, 0x40, 0x07, 0x94, 0xc3, 0x44, 0x9f, 0x28, 0x7b, 0x26, 0xbc, 0x16,
     0x4b, 0x76, 0x67, 0x25, 0xec, 0xbb, 0x38, 0x18, 0x17, 0x8e, 0x5f, 0xb6, 0x4e, 0x28, 0xe8, 0x30};
 
+// The provisioning manager keeps only a pointer to this.
+static const network_prov_security2_params_t sec2_params = {
+    .salt = sec2_salt,
+    .salt_len = sizeof(sec2_salt),
+    .verifier = sec2_verifier,
+    .verifier_len = sizeof(sec2_verifier),
+};
 
 // Runs after every clock sync, about once an hour. MQTT needs the right time to check certificates, so the first sync
 // starts it. If that fails, the next sync tries again. Never abort here: a restart closes every valve.
@@ -111,18 +121,26 @@ static void wifi_and_prov_event_handler(void *arg, esp_event_base_t event_base, 
         switch (event_id)
         {
         case NETWORK_PROV_START:
-            ESP_LOGI(APP_TAG, "Secure BLE Portal Active. Open ESP Prov App and use PIN 12345678.");
+            ESP_LOGI(APP_TAG, "Waiting for setup over Bluetooth.");
             device_status_set_state(global_status_engine, STATUS_STATE_BLE_ADVERTISING, true);
             break;
         case NETWORK_PROV_WIFI_CRED_RECV:
-        {
-            wifi_sta_config_t *wifi_config = (wifi_sta_config_t *)event_data;
-            ESP_LOGI(APP_TAG, "Received encrypted configuration for SSID: %s", (char *)wifi_config->ssid);
+            ESP_LOGI(APP_TAG, "Received Wi-Fi details."); // never log them
+            device_status_set_state(global_status_engine, STATUS_STATE_ERROR, false);
             break;
-        }
+        case NETWORK_PROV_WIFI_CRED_SUCCESS:
+            s_waiting_for_wifi = false;
+            break;
         case NETWORK_PROV_WIFI_CRED_FAIL:
-            ESP_LOGE(APP_TAG, "Provisioning handshake authentication failed.");
+            // Once they worked, they stay: this is then only a lost connection.
+            if (!s_waiting_for_wifi)
+                break;
+            ESP_LOGE(APP_TAG, "These Wi-Fi details don't work. Waiting for others.");
             device_status_set_state(global_status_engine, STATUS_STATE_ERROR, true);
+            // Forgets them. Otherwise the phone couldn't send others, and after a restart the device would take itself for set up.
+            esp_err_t err = network_prov_mgr_reset_wifi_sm_state_on_failure();
+            if (err != ESP_OK)
+                ESP_LOGE(APP_TAG, "Could not forget the Wi-Fi details: %s", esp_err_to_name(err));
             break;
         case NETWORK_PROV_END:
             ESP_LOGI(APP_TAG, "Provisioning finalized cleanly. Releasing secure BLE layer.");
@@ -138,13 +156,17 @@ static void wifi_and_prov_event_handler(void *arg, esp_event_base_t event_base, 
         switch (event_id)
         {
         case WIFI_EVENT_STA_START:
-            esp_wifi_connect();
+            if (!s_waiting_for_wifi)
+                esp_wifi_connect();
             break;
         case WIFI_EVENT_STA_DISCONNECTED:
             wifi_event_sta_disconnected_t *disconn = (wifi_event_sta_disconnected_t *)event_data;
             ESP_LOGE(APP_TAG, "Wi-Fi disconnected. Reason code: %d", disconn->reason);
             // Change Status LED to show error/reconnecting state
             device_status_set_state(global_status_engine, STATUS_STATE_WIFI_CONNECTED, false);
+            // During setup the provisioning manager decides about another try.
+            if (s_waiting_for_wifi)
+                break;
             // Prevent spamming the router: Wait out a 3-second recovery backoff delay
             vTaskDelay(pdMS_TO_TICKS(3000));
 
@@ -259,13 +281,6 @@ void pairing_mode_started(void)
     {
         ESP_LOGW(APP_TAG, "Re-launching Secure BLE Portal...");
 
-        network_prov_security2_params_t sec2_params = {
-            .salt = sec2_salt,
-            .salt_len = sizeof(sec2_salt),
-            .verifier = sec2_verifier,
-            .verifier_len = sizeof(sec2_verifier),
-        };
-
         network_prov_mgr_start_provisioning(NETWORK_PROV_SECURITY_2, (const void *)&sec2_params, PROV_PREFIX, NULL);
     }
 }
@@ -278,15 +293,32 @@ void factory_reset_wiping_sequence(void)
     esp_restart();
 }
 
+// Time zone and master valve, at start-up and after setup.
+static void apply_settings(const device_runtime_config_t *conf)
+{
+    if (strlen(conf->timezone) > 0)
+    {
+        setenv("TZ", conf->timezone, 1);
+        tzset();
+    }
+    if (zone_controller_set_master(global_zone_engine, conf->master_ch) != ESP_OK)
+        ESP_LOGE(APP_TAG, "No such master zone: %d", conf->master_ch);
+    zone_controller_set_master_delay(global_zone_engine, conf->master_delay_sec);
+    ESP_LOGI(APP_TAG, "Settings applied: master %d, delay %lu s", conf->master_ch, conf->master_delay_sec);
+}
+
 esp_err_t custom_config_prov_handler(uint32_t session_id, const uint8_t *in_data, ssize_t in_len,
                                      uint8_t **out_data, ssize_t *out_len, void *priv_data)
 {
-    // One line completely handles validation, parsing, safety checks, and saving to flash memory
-    esp_err_t err = device_config_update_from_json((const char *)in_data, in_len);
-    if (err != ESP_OK)
+    // Parses and saves. MQTT reads the saved settings when it starts, after Wi-Fi and the clock.
+    device_runtime_config_t conf;
+    if (device_config_update_from_json((const char *)in_data, in_len) != ESP_OK || device_config_load_from_nvs(&conf) != ESP_OK)
         return ESP_FAIL;
+    apply_settings(&conf);
 
     *out_data = (uint8_t *)strdup("{\"status\":\"config_applied\"}");
+    if (!*out_data)
+        return ESP_ERR_NO_MEM;
     *out_len = strlen((char *)*out_data);
     return ESP_OK;
 }
@@ -353,20 +385,7 @@ void app_main(void)
     // CALL THE COMPONENT METHOD TO READ FLASH HERE:
     if (device_config_load_from_nvs(&system_conf) == ESP_OK)
     {
-
-        // Set your local system time-keeping zone profile
-        if (strlen(system_conf.timezone) > 0)
-        {
-            setenv("TZ", system_conf.timezone, 1);
-            tzset();
-        }
-
-        // Immediately apply NVS rules directly to the operational engine
-        zone_controller_set_master(global_zone_engine, system_conf.master_ch);
-        zone_controller_set_master_delay(global_zone_engine, system_conf.master_delay_sec);
-
-        ESP_LOGI(APP_TAG, "NVS Config applied: Master CH=%d, Delay=%lu sec",
-                 system_conf.master_ch, system_conf.master_delay_sec);
+        apply_settings(&system_conf);
     }
 
     esp_netif_create_default_wifi_sta();
@@ -401,8 +420,6 @@ void app_main(void)
         ESP_LOGI(APP_TAG, "WPA2/WPA3 Mixed Transition Mode profile successfully applied.");
     }
 
-    ESP_ERROR_CHECK(esp_wifi_start());
-
     network_prov_mgr_config_t prov_config = {
         .scheme = network_prov_scheme_ble,
         .scheme_event_handler = {
@@ -413,6 +430,9 @@ void app_main(void)
     bool provisioned = false;
     ESP_ERROR_CHECK(network_prov_mgr_is_wifi_provisioned(&provisioned));
 
+    s_waiting_for_wifi = !provisioned;
+    ESP_ERROR_CHECK(esp_wifi_start());
+
     if (!provisioned)
     {
         ESP_LOGW(APP_TAG, "Device not provisioned. Launching Secure BLE Provisioning Service...");
@@ -421,13 +441,6 @@ void app_main(void)
         esp_wifi_get_mac(WIFI_IF_STA, eth_mac);
         char custom_prov_name[32] = {0};
         snprintf(custom_prov_name, sizeof(custom_prov_name), "%s%02X%02X", PROV_PREFIX, eth_mac[4], eth_mac[5]);
-
-        network_prov_security2_params_t sec2_params = {
-            .salt = sec2_salt,
-            .salt_len = sizeof(sec2_salt),
-            .verifier = sec2_verifier,
-            .verifier_len = sizeof(sec2_verifier),
-        };
 
         ESP_ERROR_CHECK(network_prov_mgr_endpoint_create("custom-config"));
         // Start provisioning using standard Security 2 authentication token
