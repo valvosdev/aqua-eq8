@@ -74,7 +74,7 @@ With `X-Client: web`, `refresh_token` is left out of the body and set as an `Htt
 
 ## Screens
 
-- **Sign in** (mobile and web): email, password with show/hide, "Sign in", links to "Forgot password?" and "Create account".
+- **Login** (mobile and web) is the first screen: email, password with show/hide, "Log in", links to "Forgot password?" and "Sign up".
 - Password managers and autofill work on both.
 - The locked message counts down and re-enables the button at zero.
 - **Sign out** is on the account page, one tap from the dashboard.

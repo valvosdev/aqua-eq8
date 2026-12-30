@@ -16,7 +16,6 @@ beforeEach(() => {
   answers = { login: { status: 200, body: session }, refresh: { status: 200, body: session }, logout: { status: 204 } };
   globalThis.fetch = jest.fn(async (url: string, init?: RequestInit) => {
     if (!online) throw new TypeError("Network request failed");
-    if (url.endsWith("/health")) return new Response("{}");
     const path = url.split("/").pop()!;
     calls.push({ path, body: JSON.parse(init!.body as string) });
     const { status, body } = answers[path]!;
@@ -30,7 +29,7 @@ const stored = () => SecureStore.getItemAsync("aqua.refreshToken");
 async function fillAndSend() {
   await fireEvent.changeText(await screen.findByLabelText("Email"), "ana@example.com");
   await fireEvent.changeText(screen.getByLabelText("Password"), "correct horse");
-  await press("Sign in");
+  await press("Log in");
 }
 
 // First, because the app restores its session only once per start.
@@ -48,45 +47,45 @@ test("starts offline, comes back signed in, and signs out", async () => {
 
   await press("Account");
   online = false;
-  await press("Sign out");
+  await press("Log out");
   expect(await screen.findByText(/Can't reach the server/)).toBeTruthy();
   online = true;
-  await press("Sign out");
-  expect(await screen.findByText("Your garden, watered")).toBeTruthy();
+  await press("Log out");
+  expect(await screen.findByLabelText("valvos.dev: Log in")).toBeTruthy();
   expect(await stored()).toBeNull();
 });
 
 test("signs in; wrong details keep the email", async () => {
   answers.login = { status: 401, body: { code: "invalid_credentials", error: "x" } };
-  await renderRouter("./src/app", { initialUrl: "/sign-in" });
+  await renderRouter("./src/app", { initialUrl: "/" });
   await fillAndSend();
   expect(await screen.findByText("Email or password is incorrect.")).toBeTruthy();
   expect(screen.getByLabelText("Email").props.value).toBe("ana@example.com");
   answers.login = { status: 200, body: session };
-  await press("Sign in");
+  await press("Log in");
   await waitFor(() => expect(screen).toHavePathname("/dashboard"));
   await press("Account");
-  await press("Sign out");
-  await screen.findByText("Your garden, watered");
+  await press("Log out");
+  await screen.findByLabelText("valvos.dev: Log in");
 });
 
 test("a locked account counts down and then lets me try again", async () => {
   answers.login = { status: 423, body: { code: "account_locked", error: "x", retry_after_seconds: 90 } };
-  await renderRouter("./src/app", { initialUrl: "/sign-in" });
+  await renderRouter("./src/app", { initialUrl: "/" });
   await fillAndSend();
   expect(await screen.findByText(/This account is locked/)).toBeTruthy();
   expect(screen.getByText(/You can try again in 1:(30|29)/)).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Sign in" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Log in" })).toBeDisabled();
   const later = Date.now() + 91_000;
   const clock = jest.spyOn(Date, "now").mockImplementation(() => later);
   await waitFor(() => expect(screen.queryByText(/This account is locked/)).toBeNull(), { timeout: 3000 });
   clock.mockRestore();
-  expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
 });
 
 test("an unconfirmed email goes to the code screen", async () => {
   answers.login = { status: 403, body: { code: "email_unverified", error: "x", verification_token: "T", code_sent: true, expires_in_seconds: 600 } };
-  await renderRouter("./src/app", { initialUrl: "/sign-in" });
+  await renderRouter("./src/app", { initialUrl: "/" });
   await fillAndSend();
   expect(await screen.findByText("Enter the code we sent to ana@example.com.")).toBeTruthy();
 });

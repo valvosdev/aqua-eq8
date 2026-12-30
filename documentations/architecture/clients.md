@@ -51,6 +51,15 @@ are shared, so the two apps can't disagree about them.
 | Zone names | Yes | Yes | US-11 |
 | Management functions | No | Yes | Later, to be specified |
 
+## Look
+
+- The logo is two leaves and a drop: `brand/*.svg`. `python3 brand/build.py` draws the app icons, the splash logo and the phone's pictures
+  from it; it needs macOS and Chrome. Don't edit those files by hand.
+- The brand on the screens is "valvos.dev". The app's own name stays "Aqua:eq8".
+- Colours, spacing and type sizes are in `packages/client/src/theme/tokens.ts`, for light and dark. A test checks their contrast.
+- A zone's picture follows from its name (`dashboard/zoneLook.ts`): "Front lawn" gets grass, "Roses" a flower. Unknown names get a sprout.
+- A state always has a picture and a word, and a zone that waters also gets a blue card.
+
 ## Session
 
 1. Signing in returns an access token (15 minutes) and a refresh token (30 days, replaced on every use).

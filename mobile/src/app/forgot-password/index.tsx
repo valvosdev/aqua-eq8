@@ -23,7 +23,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <FormScreen>
-      <Button kind="link" label={t("common.back")} onPress={() => router.dismissTo("/sign-in")} />
+      <Button kind="link" label={t("common.back")} onPress={() => router.dismissTo("/")} />
       <Text size="xl" bold accessibilityRole="header">
         {t("forgot.title")}
       </Text>

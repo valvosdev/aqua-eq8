@@ -1,11 +1,13 @@
 import {
-  DEFAULT_DURATION_MINUTES, DEMO_MODES, DURATIONS_MINUTES, describeActivity, errorText, formatControllerWhen, formatCountdown, formatWhen,
-  isElsewhere, useAuth, useCountdown, useDashboard, useGarden,
+  DEFAULT_DURATION_MINUTES, DEMO_MODES, DURATIONS_MINUTES, describeActivity, errorText, formatControllerWhen, formatTimeLeft, formatWhen,
+  isElsewhere, stateIcon, statusText, useAuth, useCountdown, useDashboard, useGarden, zoneIcon,
   type DashboardSnapshot, type DashboardSource, type DemoMode, type ZoneChange, type ZoneView,
 } from "@aqua-eq8/client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { Mark } from "../components/Brand";
+import { Icon } from "../components/Icon";
 import { Message } from "../components/Message";
 import { useVisible } from "../useVisible";
 
@@ -13,46 +15,83 @@ import { useVisible } from "../useVisible";
 export function DashboardScreen() {
   const { t } = useTranslation();
   const { source, demo: mode, setDemo: setMode } = useGarden();
+  const demo = import.meta.env.DEV && (
+    <div className="demo">
+      {mode && (
+        <p>
+          <strong className="badge">{t("demo.label")}</strong> {t("demo.body")}
+        </p>
+      )}
+      <label>
+        {t("demo.state")}{" "}
+        <select value={mode ?? ""} onChange={(event) => setMode((event.target.value || undefined) as DemoMode | undefined)}>
+          <option value="">{t("demo.modes.off")}</option>
+          {DEMO_MODES.map((each) => (
+            <option key={each} value={each}>
+              {t(`demo.modes.${each}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
   return (
     <main className="page wide">
-      <header className="topbar">
-        <p className="brand">{t("app.name")}</p>
-        <nav className="links">
-          <Link className="text-link" to="/schedules">
-            {t("schedules.title")}
-          </Link>
-          <Link className="text-link" to="/account">
-            {t("account.title")}
-          </Link>
-        </nav>
-      </header>
-      <h1>{t("dashboard.title")}</h1>
-      {import.meta.env.DEV && (
-        <div className="demo">
-          {mode && (
-            <p>
-              <strong className="badge">{t("demo.label")}</strong> {t("demo.body")}
-            </p>
-          )}
-          <label>
-            {t("demo.state")}{" "}
-            <select value={mode ?? ""} onChange={(event) => setMode((event.target.value || undefined) as DemoMode | undefined)}>
-              <option value="">{t("demo.modes.off")}</option>
-              {DEMO_MODES.map((each) => (
-                <option key={each} value={each}>
-                  {t(`demo.modes.${each}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      )}
-      <Garden key={mode ?? "real"} source={source} />
+      <Garden key={mode ?? "real"} source={source} demo={demo} />
     </main>
   );
 }
 
-function Garden({ source }: { source: DashboardSource }) {
+/** The controller and how it is doing. */
+function Header({ snapshot, current }: { snapshot?: DashboardSnapshot; current: boolean }) {
+  const { t } = useTranslation();
+  const device = snapshot?.device;
+  return (
+    <header className="topbar device">
+      <Mark />
+      <div className="names">
+        <h1>
+          <span className="break">{device?.name ?? t("dashboard.title")}</span>
+          {device && <span className={current ? "dot on" : "dot"} aria-hidden="true" />}
+        </h1>
+        {device && (
+          <p className="muted small">
+            {device.online === false
+              ? t("dashboard.offline")
+              : !snapshot.live
+                ? t("dashboard.stale", { when: formatWhen(t, snapshot.updatedAt) })
+                : device.online
+                  ? t("dashboard.online")
+                  : t("dashboard.live")}
+          </p>
+        )}
+      </div>
+      <nav className="links">
+        <Link className="text-link" to="/schedules">
+          {t("schedules.title")}
+        </Link>
+        <Link className="text-link" to="/account">
+          {t("account.title")}
+        </Link>
+      </nav>
+    </header>
+  );
+}
+
+function Next({ nextRun }: { nextRun: DashboardSnapshot["nextRun"] }) {
+  const { t } = useTranslation();
+  if (nextRun === undefined) return null;
+  return (
+    <p className="next small">
+      {nextRun
+        ? `${t("dashboard.next", { when: formatControllerWhen(t, nextRun.startsAt, nextRun.utcOffsetSeconds) })} · ${nextRun.scheduleName}`
+        : t("dashboard.noNextRun")}
+      {nextRun && isElsewhere(nextRun) && <span className="muted">{` (${t("dashboard.controllerTime")})`}</span>}
+    </p>
+  );
+}
+
+function Garden({ source, demo }: { source: DashboardSource; demo: ReactNode }) {
   const { t } = useTranslation();
   const { session } = useAuth();
   const [said, setSaid] = useState("");
@@ -64,69 +103,57 @@ function Garden({ source }: { source: DashboardSource }) {
 
   if (error) {
     return (
-      <Message
-        title={t("dashboard.failedTitle")}
-        body={errorText(t, error)}
-        action={{ label: t("connection.retry"), busy: false, run: garden.retry }}
-      />
+      <>
+        <Header current={false} />
+        <Message
+          title={t("dashboard.failedTitle")}
+          body={errorText(t, error)}
+          action={{ label: t("connection.retry"), busy: false, run: garden.retry }}
+        />
+        {demo}
+      </>
     );
   }
-  if (!snapshot) return <Placeholders />;
+  if (!snapshot) {
+    return (
+      <>
+        <Header current={false} />
+        <Placeholders />
+        {demo}
+      </>
+    );
+  }
   if (!snapshot.device) {
     return (
-      <section className="message">
-        <h2>{t("dashboard.emptyTitle")}</h2>
-        <p>{t(session?.account.role === "OWNER" ? "dashboard.emptyBodyWeb" : "dashboard.emptyBodyMember")}</p>
-      </section>
+      <>
+        <Header current={false} />
+        <section className="message">
+          <h2>{t("dashboard.emptyTitle")}</h2>
+          <p>{t(session?.account.role === "OWNER" ? "dashboard.emptyBodyWeb" : "dashboard.emptyBodyMember")}</p>
+        </section>
+        {demo}
+      </>
     );
   }
-  const { name, online, lastSeenAt } = snapshot.device;
+  const { online, lastSeenAt } = snapshot.device;
   const offline = online === false;
-  const hasAside = snapshot.nextRun !== undefined || snapshot.activity !== undefined;
   return (
     <>
       <p role="status" className="sr-only">
         {said}
       </p>
-      <section className="device" aria-label={name}>
-        <div>
-          <h2>{name}</h2>
-          <p className={current ? "online" : "muted"}>
-            <span className="dot" aria-hidden="true" />
-            {offline
-              ? t("dashboard.offline")
-              : !snapshot.live
-                ? t("dashboard.stale", { when: formatWhen(t, snapshot.updatedAt) })
-                : online
-                  ? t("dashboard.online")
-                  : t("dashboard.live")}
-          </p>
-          {/* A controller that doesn't say whether it is online: then its last report is all there is to know. */}
-          {online === null && (
-            <p className="muted small" id={snapshot.live ? undefined : "why-not"}>
-              {!snapshot.live
-                ? t("dashboard.staleNote")
-                : lastSeenAt
-                  ? t("dashboard.lastReport", { when: formatWhen(t, lastSeenAt) })
-                  : t("dashboard.noReport")}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          className="button danger"
-          aria-disabled={!canStop || garden.stoppingAll}
-          aria-describedby={canStop ? undefined : "why-not"}
-          onClick={() => canStop && void garden.stopAll()}
-        >
-          {garden.stoppingAll ? t("dashboard.stoppingAll") : t("dashboard.stopAll")}
-        </button>
-        {garden.stopAllFailure !== undefined && (
-          <p role="alert" className="failure">
-            {errorText(t, garden.stopAllFailure)}
-          </p>
-        )}
-      </section>
+      <Header snapshot={snapshot} current={current} />
+      <Next nextRun={snapshot.nextRun} />
+      {/* A controller that doesn't say whether it is online: then its last report is all there is to know. */}
+      {online === null && (
+        <p className="muted small" id={snapshot.live ? undefined : "why-not"}>
+          {!snapshot.live
+            ? t("dashboard.staleNote")
+            : lastSeenAt
+              ? t("dashboard.lastReport", { when: formatWhen(t, lastSeenAt) })
+              : t("dashboard.noReport")}
+        </p>
+      )}
       {offline && (
         <section className="message" id="why-not">
           {lastSeenAt && (
@@ -137,7 +164,7 @@ function Garden({ source }: { source: DashboardSource }) {
           <p>{t("dashboard.offlineNote")}</p>
         </section>
       )}
-      <div className={hasAside ? "columns" : undefined}>
+      <div className={snapshot.activity ? "columns" : undefined}>
         <section aria-labelledby="zones">
           <div className="topbar">
             <h2 id="zones">{t("dashboard.zones")}</h2>
@@ -160,8 +187,26 @@ function Garden({ source }: { source: DashboardSource }) {
             ))}
           </ul>
         </section>
-        {hasAside && <Aside snapshot={snapshot} />}
+        {snapshot.activity && <Activity snapshot={snapshot} />}
       </div>
+      {demo}
+      {/* Stays on screen, so that the water can always be stopped. */}
+      <section className="stopbar">
+        {garden.stopAllFailure !== undefined && (
+          <p role="alert" className="failure">
+            {errorText(t, garden.stopAllFailure)}
+          </p>
+        )}
+        <button
+          type="button"
+          className="button danger full"
+          aria-disabled={!canStop || garden.stoppingAll}
+          aria-describedby={canStop ? undefined : "why-not"}
+          onClick={() => canStop && void garden.stopAll()}
+        >
+          {garden.stoppingAll ? t("dashboard.stoppingAll") : t("dashboard.stopAll")}
+        </button>
+      </section>
       {choosing && (
         <DurationDialog
           zone={choosing.name}
@@ -185,36 +230,31 @@ interface TileProps {
 function ZoneTile({ zone, current, canStop, onStart, onStop }: TileProps) {
   const { t } = useTranslation();
   const seconds = useCountdown(zone.endsAt ? Date.parse(zone.endsAt) : 0);
-  const status = t(`zone.status.${zone.status}`);
+  const status = statusText(t, zone);
   const running = zone.state !== "off";
   const busy = zone.status === "starting" || zone.status === "stopping";
-  const number = t("zone.number", { number: zone.number });
-  const named = zone.name !== number;
   const enabled = running ? canStop : current;
   const label = running ? t("zone.stop") : t("zone.start");
   return (
     <li className="zone" data-status={current ? zone.status : "unknown"}>
-      {(named || zone.isMaster) && (
-        <p className="muted small">
-          {named && number} {zone.isMaster && <span className="badge">{t("zone.master")}</span>}
+      <Icon name={zoneIcon(zone)} className="plant" />
+      <div className="words">
+        <h3 className="break">{zone.name}</h3>
+        <p className="status small">
+          <Icon name={stateIcon(zone)} className="state" />
+          {current || zone.state === "unknown" ? status : t("zone.lastKnown", { status })}
         </p>
-      )}
-      <h3 className="break">{zone.name}</h3>
-      <p className="status">
-        <span className="drop" aria-hidden="true" />
-        {current || zone.state === "unknown" ? status : t("zone.lastKnown", { status })}
-      </p>
-      {/* No countdown for an old state: nobody knows whether the water still runs. */}
-      <p className="muted small tabular">
-        {zone.isMaster
-          ? t("zone.masterNote")
-          : current && zone.status === "on" && (zone.endsAt ? t("zone.timeLeft", { time: formatCountdown(seconds) }) : t("zone.noEnd"))}
-      </p>
-      {zone.failure !== undefined && (
-        <p role="alert" className="failure small">
-          {errorText(t, zone.failure)}
-        </p>
-      )}
+        {zone.isMaster && <p className="muted small">{t("zone.masterNote")}</p>}
+        {/* No countdown for an old state: nobody knows whether the water still runs. */}
+        {!zone.isMaster && current && zone.status === "on" && (
+          <p className="left small tabular">{zone.endsAt ? formatTimeLeft(t, seconds) : t("zone.noEnd")}</p>
+        )}
+        {zone.failure !== undefined && (
+          <p role="alert" className="failure small">
+            {errorText(t, zone.failure)}
+          </p>
+        )}
+      </div>
       {!zone.isMaster && (
         <button
           type="button"
@@ -231,51 +271,27 @@ function ZoneTile({ zone, current, canStop, onStart, onStop }: TileProps) {
   );
 }
 
-function Aside({ snapshot: { nextRun, activity, zones } }: { snapshot: DashboardSnapshot }) {
+function Activity({ snapshot: { activity = [], zones } }: { snapshot: DashboardSnapshot }) {
   const { t } = useTranslation();
   const { session } = useAuth();
   return (
-    <div className="aside">
-      {nextRun !== undefined && (
-        <section className="card">
-          <h2>{t("dashboard.nextRun")}</h2>
-          {nextRun ? (
-            <p>
-              <strong>{formatControllerWhen(t, nextRun.startsAt, nextRun.utcOffsetSeconds)}</strong>
+    <section className="card aside">
+      <h2>{t("dashboard.activity")}</h2>
+      {activity.length === 0 && <p className="muted">{t("dashboard.noActivity")}</p>}
+      <ul className="activity">
+        {activity.map((run) => {
+          const zone = zones.find(({ number }) => number === run.zoneNumber)?.name ?? t("zone.number", { number: run.zoneNumber });
+          const { title, detail } = describeActivity(t, run, zone, session?.user.id);
+          return (
+            <li key={run.id}>
+              {title}
               <br />
-              {nextRun.scheduleName}
-              {isElsewhere(nextRun) && (
-                <>
-                  <br />
-                  <span className="muted small">{t("dashboard.controllerTime")}</span>
-                </>
-              )}
-            </p>
-          ) : (
-            <p className="muted">{t("dashboard.noNextRun")}</p>
-          )}
-        </section>
-      )}
-      {activity && (
-        <section className="card">
-          <h2>{t("dashboard.activity")}</h2>
-          {activity.length === 0 && <p className="muted">{t("dashboard.noActivity")}</p>}
-          <ul className="activity">
-            {activity.map((run) => {
-              const zone = zones.find(({ number }) => number === run.zoneNumber)?.name ?? t("zone.number", { number: run.zoneNumber });
-              const { title, detail } = describeActivity(t, run, zone, session?.user.id);
-              return (
-                <li key={run.id}>
-                  {title}
-                  <br />
-                  <span className="muted small">{detail}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-    </div>
+              <span className="muted small">{detail}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -334,18 +350,13 @@ function Placeholders() {
         {t("dashboard.loading")}
       </p>
       <div aria-hidden="true" data-testid="placeholders">
-        <div className="device">
-          <div className="placeholder" style={{ width: "10rem", height: "4.5rem" }} />
-        </div>
         <div className="columns">
           <ul className="zones below-title">
             {Array.from({ length: 8 }, (_, i) => (
               <li key={i} className="zone placeholder" />
             ))}
           </ul>
-          <div className="aside">
-            <div className="card placeholder" style={{ height: "16rem" }} />
-          </div>
+          <div className="card aside placeholder" style={{ height: "16rem" }} />
         </div>
       </div>
     </>

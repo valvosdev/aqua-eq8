@@ -70,7 +70,7 @@ Out:
 
 ## Screens
 
-- **Sign up** (mobile and web): name, email, password with show/hide, "Create account", link to "Sign in".
+- **Sign up** (mobile and web): name, email, password with show/hide, "Create account", link to "Log in".
 - **Confirm email** (mobile and web): six digits that accept paste and the phone's code suggestion, "Confirm email", "Send a new
   code" with its countdown, "Use a different email".
 

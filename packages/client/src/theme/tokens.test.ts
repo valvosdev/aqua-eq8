@@ -16,8 +16,9 @@ function contrast(a: string, b: string): number {
 
 const readable: [keyof Colors, keyof Colors][] = [
   ...(["text", "textMuted", "primary", "water", "danger"] as const).flatMap(
-    (c) => [[c, "background"], [c, "surface"]] as [keyof Colors, keyof Colors][],
+    (c) => [[c, "background"], [c, "surface"], [c, "soft"]] as [keyof Colors, keyof Colors][],
   ),
+  ...(["text", "textMuted", "water", "danger"] as const).map((c) => [c, "waterSoft"] as [keyof Colors, keyof Colors]),
   ["onPrimary", "primary"],
   ["onDanger", "danger"],
 ];
@@ -27,5 +28,12 @@ test("contrast of the calculation itself", () => expect(contrast("#000000", "#ff
 for (const scheme of ["light", "dark"] as const) {
   test.each(readable)(`${scheme}: %s on %s is readable`, (text, background) => {
     expect(contrast(colors[scheme][text], colors[scheme][background])).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+/** What isn't text but has to be found, such as the border of a field. */
+for (const scheme of ["light", "dark"] as const) {
+  test.each([["fieldBorder", "background"], ["fieldBorder", "surface"], ["online", "background"]] as const)(`${scheme}: %s on %s is visible`, (line, background) => {
+    expect(contrast(colors[scheme][line], colors[scheme][background])).toBeGreaterThanOrEqual(3);
   });
 }

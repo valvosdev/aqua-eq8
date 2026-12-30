@@ -3,6 +3,7 @@ import { useRef, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { useApi } from "../api";
+import { Brand } from "../components/Brand";
 import { Field } from "../components/Field";
 
 export function SignUpScreen() {
@@ -34,12 +35,11 @@ export function SignUpScreen() {
   };
 
   return (
-    <main className="page">
-      <p className="brand">{t("app.name")}</p>
-      <h1>{t("signUp.title")}</h1>
+    <main className="page auth">
+      <Brand title={t("signUp.title")} />
       <form className="form" noValidate onSubmit={(event) => void submit(event)}>
-        <Field {...field("name")} ref={nameInput} autoComplete="name" />
-        <Field {...field("email")} ref={emailInput} type="email" autoComplete="email" />
+        <Field {...field("name")} ref={nameInput} autoComplete="name" placeholder={t("fields.namePlaceholder")} />
+        <Field {...field("email")} ref={emailInput} type="email" autoComplete="email" placeholder={t("fields.emailPlaceholder")} />
         {form.problems.email === "email_taken" && (
           <div className="actions">
             <Link className="text-link" to="/sign-in" state={{ email: form.values.email }}>
@@ -50,17 +50,24 @@ export function SignUpScreen() {
             </Link>
           </div>
         )}
-        <Field {...field("password")} ref={passwordInput} type="password" autoComplete="new-password" hint={t("fields.passwordHint")} />
+        <Field
+          {...field("password")}
+          ref={passwordInput}
+          type="password"
+          autoComplete="new-password"
+          placeholder="••••••••"
+          hint={t("fields.passwordHint")}
+        />
         {form.failure !== undefined && (
           <p role="alert" className="failure">
             {errorText(t, form.failure)}
           </p>
         )}
-        <button className="button" aria-disabled={form.busy}>
+        <button className="button full" aria-disabled={form.busy}>
           {form.busy ? t("signUp.busy") : t("signUp.submit")}
         </button>
       </form>
-      <p>
+      <p className="muted other">
         {t("signUp.haveAccount")}{" "}
         <Link className="text-link" to="/sign-in" state={{ email: form.values.email }}>
           {t("signUp.signIn")}

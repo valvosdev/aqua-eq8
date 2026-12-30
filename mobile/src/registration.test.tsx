@@ -17,7 +17,6 @@ beforeEach(() => {
     },
   };
   globalThis.fetch = jest.fn(async (url: string, init?: RequestInit) => {
-    if (url.endsWith("/health")) return new Response("{}");
     const path = url.split("/").pop()!;
     calls.push({ path, body: JSON.parse(init!.body as string) });
     if (path === "logout") return new Response(null, { status: 204 });
@@ -28,7 +27,7 @@ beforeEach(() => {
 const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
 
 async function fillAndSend() {
-  await fireEvent.changeText(await screen.findByLabelText("Name"), "Ana Pop");
+  await fireEvent.changeText(await screen.findByLabelText("Full name"), "Ana Pop");
   await fireEvent.changeText(screen.getByLabelText("Email"), "ana@example.com");
   await fireEvent.changeText(screen.getByLabelText("Password"), "correct horse");
   await press("Create account");
@@ -36,7 +35,7 @@ async function fillAndSend() {
 
 test("signs up, confirms and is signed in", async () => {
   await renderRouter("./src/app");
-  await fireEvent.press(await screen.findByRole("button", { name: "Create account" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Sign up" }));
   await fillAndSend();
   expect(await screen.findByText("Enter the code we sent to ana@example.com.")).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText("Code"), "123 456");
@@ -44,8 +43,8 @@ test("signs up, confirms and is signed in", async () => {
   expect(await screen.findByText("Your garden")).toBeTruthy();
   await waitFor(() => expect(screen).toHavePathname("/dashboard"));
   await press("Account");
-  await press("Sign out");
-  expect(await screen.findByText("Your garden, watered")).toBeTruthy();
+  await press("Log out");
+  expect(await screen.findByLabelText("valvos.dev: Log in")).toBeTruthy();
   expect(calls).toEqual([
     { path: "register", body: { name: "Ana Pop", email: "ana@example.com", password: "correct horse" } },
     { path: "verify", body: { verification_token: "T1", code: "123456" } },
@@ -80,5 +79,5 @@ test("a wrong code, and the wait before another one", async () => {
 
 test("the code screen without a sign-up", async () => {
   await renderRouter("./src/app", { initialUrl: "/confirm-email" });
-  expect(await screen.findByText("Create your account")).toBeTruthy();
+  expect(await screen.findByLabelText("valvos.dev: Create your account")).toBeTruthy();
 });

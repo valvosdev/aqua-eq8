@@ -2,7 +2,7 @@ import { AuthProvider, createApi, createSessionManager } from "@aqua-eq8/client"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { createBrowserRouter, RouterProvider } from "react-router";
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { ApiContext } from "./api";
 import { SessionGate, SignedInOnly, SignedOutOnly } from "./components/Gates";
 import { Message } from "./components/Message";
@@ -18,7 +18,6 @@ import { ScheduleFormScreen } from "./screens/ScheduleFormScreen";
 import { SchedulesScreen } from "./screens/SchedulesScreen";
 import { SignInScreen } from "./screens/SignInScreen";
 import { SignUpScreen } from "./screens/SignUpScreen";
-import { StartScreen } from "./screens/StartScreen";
 import { ZoneNamesScreen } from "./screens/ZoneNamesScreen";
 import { sessionStore } from "./sessionStore";
 
@@ -55,7 +54,7 @@ function Routes({ config }: { config: AppConfig }) {
       {
         element: <SignedOutOnly />,
         children: [
-          { path: "/", element: <StartScreen /> },
+          { path: "/", element: <Navigate to="/sign-in" replace /> },
           { path: "/sign-in", element: <SignInScreen /> },
           { path: "/sign-up", element: <SignUpScreen /> },
           { path: "/confirm-email", element: <ConfirmEmailScreen /> },

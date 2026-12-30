@@ -69,8 +69,8 @@ async function open(path: string, device: object) {
 test("from the dashboard to a new schedule, over one connection", async () => {
   const nextRun = { slot: 1, name: "Lawn", starts_at: new Date(Date.now() + 86_400_000).toISOString(), utc_offset_seconds: -new Date().getTimezoneOffset() * 60 };
   await open("/dashboard", garden(all(), { next_run: nextRun }));
-  expect(screen.getByText(/^Tomorrow, /)).toBeVisible();
-  expect(screen.queryByText("Controller's time")).toBeNull();
+  expect(screen.getByText(/^Next: tomorrow/i)).toBeVisible();
+  expect(screen.queryByText(/Controller's time/)).toBeNull();
   await user.click(screen.getByRole("link", { name: "Schedules" }));
   expect(screen.getByRole("heading", { name: "Lawn" })).toBeVisible();
   expect(screen.getByText(/^Mon, Fri at 0?6:30/)).toBeVisible();
@@ -179,10 +179,10 @@ test("a controller that never reported, an old server, and another time zone", a
   await send("device", garden(undefined));
   expect(screen.getByText(/this server is older than the app/)).toBeVisible();
   await user.click(screen.getByRole("link", { name: "Back" }));
-  expect(screen.queryByText("Next run")).toBeNull();
+  expect(screen.queryByText(/^Next: |Nothing scheduled/)).toBeNull();
   const elsewhere = -new Date().getTimezoneOffset() * 60 + 3600;
   await send("device", garden(all(), { next_run: { slot: 1, name: "Lawn", starts_at: new Date().toISOString(), utc_offset_seconds: elsewhere } }));
-  expect(screen.getByText("Controller's time")).toBeVisible();
+  expect(screen.getByText(/Controller's time/)).toBeVisible();
   await send("device", garden(all(), { next_run: null }));
   expect(screen.getByText("Nothing scheduled")).toBeVisible();
 });
@@ -222,13 +222,13 @@ test("renaming zones sends only what changed, and shows it at once", async () =>
   await user.click(screen.getByRole("link", { name: "Rename zones" }));
   const sent = server.puts.length;
   await user.click(button("Save names"));
-  expect(await screen.findByRole("heading", { name: "Your garden" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Garden" })).toBeVisible();
   expect(server.puts).toHaveLength(sent); // nothing to change
 });
 
 test("a viewer isn't offered to rename zones", async () => {
   role = "VIEWER";
   await open("/zones", garden(all()));
-  expect(await screen.findByRole("heading", { name: "Your garden" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Garden" })).toBeVisible();
   expect(screen.queryByRole("link", { name: "Rename zones" })).toBeNull();
 });

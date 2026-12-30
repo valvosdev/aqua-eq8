@@ -3,6 +3,7 @@ import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { useApi } from "../api";
+import { BrandLine } from "../components/Brand";
 import { Field } from "../components/Field";
 
 /** Holds what the three steps share, for as long as one of them is open. */
@@ -35,7 +36,7 @@ function Step({ title, intro, failure, submitLabel, busyLabel, onSubmit, field, 
   };
   return (
     <main className="page">
-      <p className="brand">{t("app.name")}</p>
+      <BrandLine />
       <h1>{title}</h1>
       <p className="break" role="status">
         {intro}

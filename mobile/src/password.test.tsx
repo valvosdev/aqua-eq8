@@ -18,7 +18,6 @@ beforeEach(() => {
     logout: { status: 204 },
   };
   globalThis.fetch = jest.fn(async (url: string, init?: RequestInit) => {
-    if (url.endsWith("/health")) return new Response("{}");
     const path = url.split("/").pop()!;
     calls.push({ path, body: JSON.parse(init!.body as string) });
     const { status, body } = answers[path]!;
@@ -30,7 +29,7 @@ const press = (name: string) => fireEvent.press(screen.getByRole("button", { nam
 const paths = () => calls.map((call) => call.path);
 
 async function toPassword() {
-  await renderRouter("./src/app", { initialUrl: "/sign-in" });
+  await renderRouter("./src/app", { initialUrl: "/" });
   await fireEvent.changeText(await screen.findByLabelText("Email"), "ana@example.com");
   await press("Forgot password?");
   await screen.findByText("Forgot your password?");
@@ -54,8 +53,8 @@ test("chooses a new password and is signed in", async () => {
     { path: "reset", body: { reset_token: "RT", password: "a better horse" } },
   ]);
   await press("Account");
-  await press("Sign out");
-  await screen.findByText("Your garden, watered");
+  await press("Log out");
+  await screen.findByLabelText("valvos.dev: Log in");
 });
 
 test("too slow: starts again, and back leads to sign-in", async () => {
@@ -66,7 +65,7 @@ test("too slow: starts again, and back leads to sign-in", async () => {
   expect(await screen.findByText(/That took too long/)).toBeTruthy();
   await waitFor(() => expect(screen).toHavePathname("/forgot-password"));
   await waitFor(() => router.back());
-  await waitFor(() => expect(screen).toHavePathname("/sign-in"));
+  await waitFor(() => expect(screen).toHavePathname("/"));
 });
 
 test("a wrong code, and back to the email without sending again", async () => {

@@ -53,7 +53,7 @@ function ConfirmEmail({ pending }: { pending: PendingSignUp }) {
         <Button
           kind="link"
           label={t("confirmEmail.signIn")}
-          onPress={() => router.dismissTo({ pathname: "/sign-in", params: { email: pending.email } })}
+          onPress={() => router.dismissTo({ pathname: "/", params: { email: pending.email } })}
         />
       )}
       <Button label={form.busy ? t("confirmEmail.busy") : t("confirmEmail.submit")} busy={form.busy} onPress={() => void submit()} />

@@ -1,13 +1,9 @@
 {
   "app": {
-    "name": "Aqua:eq8"
-  },
-  "start": {
-    "title": "Your garden, watered",
-    "body": "Open and close valves, and see what each zone is doing.",
-    "connected": "Connected to the server",
-    "createAccount": "Create account",
-    "signIn": "Sign in"
+    "name": "Aqua:eq8",
+    "brand": "valvos.dev",
+    "tagline": "Open garden & flow control",
+    "motto": "Your garden, watered on time."
   },
   "connection": {
     "checking": "Connecting to the server…",
@@ -27,7 +23,9 @@
     "back": "Back"
   },
   "fields": {
-    "name": "Name",
+    "name": "Full name",
+    "namePlaceholder": "Enter your name",
+    "emailPlaceholder": "Enter your email",
     "email": "Email",
     "password": "Password",
     "passwordHint": "At least 8 characters",
@@ -42,7 +40,7 @@
     "submit": "Create account",
     "busy": "Creating account…",
     "haveAccount": "Already have an account?",
-    "signIn": "Sign in",
+    "signIn": "Log in",
     "reset": "Reset password"
   },
   "confirmEmail": {
@@ -55,7 +53,7 @@
     "resend": "Send a new code",
     "resendIn": "Send a new code in {{time}}",
     "differentEmail": "Use a different email",
-    "signIn": "Sign in"
+    "signIn": "Log in"
   },
   "errors": {
     "invalid_name": "Enter your name, up to 100 characters.",
@@ -122,12 +120,12 @@
     "setup_failed": "The controller didn't accept that. Switch it off and on, then search again."
   },
   "signIn": {
-    "title": "Sign in",
-    "submit": "Sign in",
-    "busy": "Signing in…",
-    "noAccount": "New here?",
-    "createAccount": "Create account",
-    "sessionEnded": "Your session has ended. Sign in again.",
+    "title": "Log in",
+    "submit": "Log in",
+    "busy": "Logging in…",
+    "noAccount": "New to valvos.dev?",
+    "createAccount": "Sign up",
+    "sessionEnded": "Your session has ended. Log in again.",
     "locked": "Too many wrong passwords. This account is locked for a while.",
     "lockedFor": "You can try again in {{time}}.",
     "forgot": "Forgot password?",
@@ -139,7 +137,7 @@
     "tooSlow": "That took too long, so the code no longer works. Ask for a new one to start again.",
     "submit": "Send code",
     "busy": "Sending code…",
-    "backToSignIn": "Back to sign in"
+    "backToSignIn": "Back to log in"
   },
   "resetCode": {
     "title": "Enter the code",
@@ -150,21 +148,21 @@
   },
   "newPassword": {
     "title": "Choose a new password",
-    "intro": "All other devices will be signed out.",
+    "intro": "All other devices will be logged out.",
     "submit": "Save new password",
     "busy": "Saving…"
   },
   "account": {
     "title": "Account",
-    "signedInAs": "You're signed in as {{email}}.",
-    "signOut": "Sign out",
-    "signingOut": "Signing out…"
+    "signedInAs": "You're logged in as {{email}}.",
+    "signOut": "Log out",
+    "signingOut": "Logging out…"
   },
   "dashboard": {
     "title": "Your garden",
     "loading": "Loading your garden…",
-    "online": "Online",
-    "offline": "Offline",
+    "online": "Controller online",
+    "offline": "Controller offline",
     "lastSeen": "Last seen: {{when}}",
     "offlineNote": "Zones can't be switched from here until the controller is back online. Its buttons keep working.",
     "failedTitle": "Can't load your garden",
@@ -173,7 +171,7 @@
     "stopAll": "Stop all",
     "stoppingAll": "Stopping…",
     "zones": "Zones",
-    "nextRun": "Next run",
+    "next": "Next: {{when}}",
     "noNextRun": "Nothing scheduled",
     "activity": "Recent activity",
     "noActivity": "Nothing yet",
@@ -190,7 +188,9 @@
     "number": "Zone {{number}}",
     "master": "Master",
     "masterNote": "Opens by itself when a zone needs water.",
-    "timeLeft": "{{time}} left",
+    "minutesLeft": "{{minutes}} min left",
+    "secondsLeft": "{{seconds}} s left",
+    "masterOpen": "Open",
     "lastKnown": "{{status}} (last known)",
     "changed": "{{zone}}: {{status}}",
     "start": "Start",
@@ -201,7 +201,7 @@
       "off": "Off",
       "starting": "Starting…",
       "waiting": "Opening master valve",
-      "on": "On",
+      "on": "Watering",
       "stopping": "Stopping…",
       "unknown": "State not reported"
     },

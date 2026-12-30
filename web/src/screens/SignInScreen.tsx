@@ -3,6 +3,7 @@ import { useRef, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useApi } from "../api";
+import { Brand } from "../components/Brand";
 import { Field } from "../components/Field";
 
 export function SignInScreen() {
@@ -24,9 +25,8 @@ export function SignInScreen() {
   }
 
   return (
-    <main className="page">
-      <p className="brand">{t("app.name")}</p>
-      <h1>{t("signIn.title")}</h1>
+    <main className="page auth">
+      <Brand title={t("signIn.title")} />
       {state.status === "signedOut" && state.because === "ended" && <p role="status">{t("signIn.sessionEnded")}</p>}
       <form className="form" noValidate onSubmit={(event) => void submit(event)}>
         <Field
@@ -34,6 +34,7 @@ export function SignInScreen() {
           name="email"
           type="email"
           autoComplete="username"
+          placeholder={t("fields.emailPlaceholder")}
           label={t("fields.email")}
           required
           value={form.values.email}
@@ -46,11 +47,19 @@ export function SignInScreen() {
           name="password"
           type="password"
           autoComplete="current-password"
+          placeholder="••••••••"
           label={t("fields.password")}
           required
           value={form.values.password}
           error={form.problems.password && errorText(t, form.problems.password)}
           onChange={(event) => form.change("password", event.target.value)}
+          action={
+            !locked && (
+              <Link className="text-link small" to="/forgot-password" state={{ email: form.values.email }}>
+                {t("signIn.forgot")}
+              </Link>
+            )
+          }
         />
         {locked && (
           <div>
@@ -68,16 +77,11 @@ export function SignInScreen() {
             {errorText(t, form.failure)}
           </p>
         )}
-        <button className="button" aria-disabled={form.busy || locked}>
+        <button className="button full" aria-disabled={form.busy || locked}>
           {form.busy ? t("signIn.busy") : t("signIn.submit")}
         </button>
       </form>
-      {form.lockedFor === 0 && (
-        <Link className="text-link" to="/forgot-password" state={{ email: form.values.email }}>
-          {t("signIn.forgot")}
-        </Link>
-      )}
-      <p>
+      <p className="muted other">
         {t("signIn.noAccount")}{" "}
         <Link className="text-link" to="/sign-up">
           {t("signIn.createAccount")}

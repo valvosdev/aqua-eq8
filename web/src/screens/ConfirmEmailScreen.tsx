@@ -3,6 +3,7 @@ import { useEffect, useRef, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router";
 import { useApi } from "../api";
+import { BrandLine } from "../components/Brand";
 import { Field } from "../components/Field";
 
 export function ConfirmEmailScreen() {
@@ -26,7 +27,7 @@ function ConfirmEmail({ pending }: { pending: PendingSignUp }) {
 
   return (
     <main className="page">
-      <p className="brand">{t("app.name")}</p>
+      <BrandLine />
       <h1>{t("confirmEmail.title")}</h1>
       <p className="break" role="status">
         {form.resent ? `${t("confirmEmail.resent")} ` : ""}

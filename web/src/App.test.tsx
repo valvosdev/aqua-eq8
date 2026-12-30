@@ -15,21 +15,18 @@ beforeEach(() => {
   });
 });
 
-test("opens the start screen and connects to the address in config.json", async () => {
+test("opens the login page, and connects to the address in config.json", async () => {
   render(<App />);
-  expect(await screen.findByRole("heading", { name: "Your garden, watered" })).toBeVisible();
-  expect(await screen.findByText("Connected to the server")).toBeVisible();
-  expect(server.calls).toEqual(["/config.json", "https://api.test/health"]);
-});
+  expect(await screen.findByRole("heading", { name: "valvos.dev: Log in" })).toBeVisible();
+  expect(screen.getByText("Open garden & flow control")).toBeVisible();
+  expect(window.location.pathname).toBe("/sign-in");
+  expect(server.calls).toEqual(["/config.json"]);
 
-test("says that the API is down, and tries again", async () => {
   server.up = false;
-  render(<App />);
+  await userEvent.type(screen.getByLabelText("Email"), "ana@example.com");
+  await userEvent.type(screen.getByLabelText("Password"), "correct horse{Enter}");
   expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server");
-  server.up = true;
-  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-  expect(await screen.findByText("Connected to the server")).toBeVisible();
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(server.calls).toEqual(["/config.json", "https://api.test/api/v1/auth/login"]);
 });
 
 test("says that its settings are broken", async () => {

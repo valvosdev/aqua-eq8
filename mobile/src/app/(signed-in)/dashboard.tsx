@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AccessibilityInfo, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Mark } from "../../components/Brand";
 import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { DurationSheet } from "../../components/DurationSheet";
@@ -22,29 +23,16 @@ export default function DashboardScreen() {
   const { source, demo: mode, setDemo: setMode } = useGarden();
   return (
     <SafeAreaView style={styles.screen}>
-      <Garden key={mode ?? "real"} source={source} top={<Top mode={mode} onMode={setMode} />} />
+      <Garden key={mode ?? "real"} source={source} demo={(mode || __DEV__) && <Demo mode={mode} onMode={setMode} />} />
     </SafeAreaView>
   );
 }
 
-function Top({ mode, onMode }: { mode?: DemoMode; onMode: (mode?: DemoMode) => void }) {
+function Demo({ mode, onMode }: { mode?: DemoMode; onMode: (mode?: DemoMode) => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const router = useRouter();
   return (
     <>
-      <View style={styles.row}>
-        <Text color="primary" bold>
-          {t("app.name")}
-        </Text>
-        <View style={styles.links}>
-          <Button kind="link" label={t("schedules.title")} onPress={() => router.push("/schedules")} />
-          <Button kind="link" label={t("account.title")} onPress={() => router.push("/account")} />
-        </View>
-      </View>
-      <Text size="xl" bold accessibilityRole="header">
-        {t("dashboard.title")}
-      </Text>
       {mode && (
         <View style={styles.wrap}>
           <Text size="sm" bold style={[styles.badge, { borderColor: theme.textMuted }]}>
@@ -65,7 +53,65 @@ function Top({ mode, onMode }: { mode?: DemoMode; onMode: (mode?: DemoMode) => v
   );
 }
 
-function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
+/** The controller and how it is doing. Always in view. */
+function Header({ snapshot, current }: { snapshot?: DashboardSnapshot; current: boolean }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const router = useRouter();
+  const device = snapshot?.device;
+  return (
+    <View style={[styles.header, { borderColor: theme.border }]}>
+      <Mark width={40} />
+      <View style={styles.names}>
+        <View style={styles.online}>
+          <Text bold accessibilityRole="header" numberOfLines={2} style={styles.words}>
+            {device?.name ?? t("dashboard.title")}
+          </Text>
+          {device && (
+            <View
+              style={[styles.dot, { borderColor: current ? theme.online : theme.textMuted, backgroundColor: current ? theme.online : "transparent" }]}
+            />
+          )}
+        </View>
+        {device && (
+          <Text size="sm" color="textMuted">
+            {device.online === false
+              ? t("dashboard.offline")
+              : !snapshot.live
+                ? t("dashboard.stale", { when: formatWhen(t, snapshot.updatedAt) })
+                : device.online
+                  ? t("dashboard.online")
+                  : t("dashboard.live")}
+          </Text>
+        )}
+      </View>
+      <Button kind="link" label={t("schedules.title")} onPress={() => router.push("/schedules")} />
+      <Button kind="link" label={t("account.title")} onPress={() => router.push("/account")} />
+    </View>
+  );
+}
+
+function Next({ nextRun }: { nextRun: DashboardSnapshot["nextRun"] }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  if (nextRun === undefined) return null;
+  return (
+    <View accessible style={[styles.next, { backgroundColor: theme.soft, borderColor: theme.border }]}>
+      <Text size="sm">
+        {nextRun
+          ? `${t("dashboard.next", { when: formatControllerWhen(t, nextRun.startsAt, nextRun.utcOffsetSeconds) })} · ${nextRun.scheduleName}`
+          : t("dashboard.noNextRun")}
+      </Text>
+      {nextRun && isElsewhere(nextRun) && (
+        <Text size="sm" color="textMuted">
+          {t("dashboard.controllerTime")}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function Garden({ source, demo }: { source: DashboardSource; demo: ReactNode }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { session } = useAuth();
@@ -83,8 +129,9 @@ function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
 
   return (
     <>
+      <Header snapshot={error ? undefined : snapshot} current={current} />
+      {device && <Next nextRun={snapshot?.nextRun} />}
       <ScrollView contentContainerStyle={styles.content}>
-        {top}
         {error && (
           <Message
             title={t("dashboard.failedTitle")}
@@ -104,51 +151,23 @@ function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
         )}
         {device && snapshot && (
           <>
-            <View>
-              <Text size="lg" bold accessibilityRole="header">
-                {device.name}
+            {/* A controller that doesn't say whether it is online: then its last report is all there is to know. */}
+            {device.online === null && (
+              <Text size="sm" color="textMuted">
+                {!snapshot.live
+                  ? t("dashboard.staleNote")
+                  : device.lastSeenAt
+                    ? t("dashboard.lastReport", { when: formatWhen(t, device.lastSeenAt) })
+                    : t("dashboard.noReport")}
               </Text>
-              <View style={styles.online}>
-                <View
-                  style={[
-                    styles.dot,
-                    { borderColor: current ? theme.primary : theme.textMuted, backgroundColor: current ? theme.primary : "transparent" },
-                  ]}
-                />
-                <Text color={current ? "text" : "textMuted"} style={styles.words}>
-                  {device.online === false
-                    ? t("dashboard.offline")
-                    : !snapshot.live
-                      ? t("dashboard.stale", { when: formatWhen(t, snapshot.updatedAt) })
-                      : device.online
-                        ? t("dashboard.online")
-                        : t("dashboard.live")}
-                </Text>
-              </View>
-              {/* A controller that doesn't say whether it is online: then its last report is all there is to know. */}
-              {device.online === null && (
-                <Text size="sm" color="textMuted">
-                  {!snapshot.live
-                    ? t("dashboard.staleNote")
-                    : device.lastSeenAt
-                      ? t("dashboard.lastReport", { when: formatWhen(t, device.lastSeenAt) })
-                      : t("dashboard.noReport")}
-                </Text>
-              )}
-            </View>
+            )}
             {device.online === false && (
               <Card>
                 {device.lastSeenAt && <Text bold>{t("dashboard.lastSeen", { when: formatWhen(t, device.lastSeenAt) })}</Text>}
                 <Text>{t("dashboard.offlineNote")}</Text>
               </Card>
             )}
-            <View style={styles.wrap}>
-              {session?.account.role !== "VIEWER" && (
-                <Button kind="link" label={t("zoneNames.open")} onPress={() => router.push("/zones")} />
-              )}
-              {isOwner && <Button kind="link" label={t("setup.again")} onPress={() => router.push("/setup")} />}
-            </View>
-            <Grid>
+            <View style={styles.zones}>
               {zones.map((zone) => (
                 <ZoneTile
                   key={zone.number}
@@ -160,10 +179,17 @@ function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
                   onStop={() => void garden.stop(zone.number)}
                 />
               ))}
-            </Grid>
+            </View>
+            <View style={styles.wrap}>
+              {session?.account.role !== "VIEWER" && (
+                <Button kind="link" label={t("zoneNames.open")} onPress={() => router.push("/zones")} />
+              )}
+              {isOwner && <Button kind="link" label={t("setup.again")} onPress={() => router.push("/setup")} />}
+            </View>
             <Later snapshot={snapshot} />
           </>
         )}
+        {demo}
       </ScrollView>
       {device && (
         // Outside the scrolling part, so that the water can always be stopped.
@@ -191,64 +217,30 @@ function Garden({ source, top }: { source: DashboardSource; top: ReactNode }) {
   );
 }
 
-function Later({ snapshot: { nextRun, activity, zones } }: { snapshot: DashboardSnapshot }) {
+function Later({ snapshot: { activity, zones } }: { snapshot: DashboardSnapshot }) {
   const { t } = useTranslation();
   const { session } = useAuth();
+  if (!activity) return null;
   return (
-    <>
-      {nextRun !== undefined && (
-        <Card>
-          <Text size="lg" bold accessibilityRole="header">
-            {t("dashboard.nextRun")}
-          </Text>
-          {nextRun ? (
-            <>
-              <Text bold>{formatControllerWhen(t, nextRun.startsAt, nextRun.utcOffsetSeconds)}</Text>
-              <Text>{nextRun.scheduleName}</Text>
-              {isElsewhere(nextRun) && (
-                <Text size="sm" color="textMuted">
-                  {t("dashboard.controllerTime")}
-                </Text>
-              )}
-            </>
-          ) : (
-            <Text color="textMuted">{t("dashboard.noNextRun")}</Text>
-          )}
-        </Card>
-      )}
-      {activity && (
-        <Card>
-          <Text size="lg" bold accessibilityRole="header">
-            {t("dashboard.activity")}
-          </Text>
-          {activity.length === 0 && <Text color="textMuted">{t("dashboard.noActivity")}</Text>}
-          {activity.map((run) => {
-            const zone = zones.find(({ number }) => number === run.zoneNumber)?.name ?? t("zone.number", { number: run.zoneNumber });
-            const { title, detail } = describeActivity(t, run, zone, session?.user.id);
-            return (
-              <View key={run.id} accessible>
-                <Text>{title}</Text>
-                <Text size="sm" color="textMuted">
-                  {detail}
-                </Text>
-              </View>
-            );
-          })}
-        </Card>
-      )}
-    </>
+    <Card>
+      <Text size="lg" bold accessibilityRole="header">
+        {t("dashboard.activity")}
+      </Text>
+      {activity.length === 0 && <Text color="textMuted">{t("dashboard.noActivity")}</Text>}
+      {activity.map((run) => {
+        const zone = zones.find(({ number }) => number === run.zoneNumber)?.name ?? t("zone.number", { number: run.zoneNumber });
+        const { title, detail } = describeActivity(t, run, zone, session?.user.id);
+        return (
+          <View key={run.id} accessible>
+            <Text>{title}</Text>
+            <Text size="sm" color="textMuted">
+              {detail}
+            </Text>
+          </View>
+        );
+      })}
+    </Card>
   );
-}
-
-/** Two columns. Tiles in a row are equally high. */
-function Grid({ children }: { children: ReactNode[] }) {
-  const rows = Array.from({ length: Math.ceil(children.length / 2) }, (_, i) => children.slice(i * 2, i * 2 + 2));
-  return rows.map((row, i) => (
-    <View key={i} style={styles.gridRow}>
-      {row}
-      {row.length === 1 && <View style={styles.screen} />}
-    </View>
-  ));
 }
 
 /** The final layout without its content, so that nothing jumps when it arrives. */
@@ -257,30 +249,26 @@ function Placeholders() {
   const theme = useTheme();
   const block = { backgroundColor: theme.border, opacity: 0.5, borderRadius: radius.md };
   return (
-    <View accessible accessibilityLabel={t("dashboard.loading")} style={styles.placeholders}>
-      <View style={[block, styles.placeholderName]} />
-      <Grid>
+    <View accessible accessibilityLabel={t("dashboard.loading")} style={styles.zones}>
         {Array.from({ length: 8 }, (_, i) => (
-          <View key={i} testID="placeholder" style={[block, styles.placeholderTile]} />
+          <View key={i} testID="placeholder" style={[block, styles.placeholder]} />
         ))}
-      </Grid>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 72, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: 1 },
+  names: { flex: 1 },
+  next: { paddingHorizontal: spacing.md, paddingVertical: 12, borderBottomWidth: 1 },
   content: { gap: spacing.md, padding: spacing.md },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  zones: { gap: 12 },
   wrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: spacing.md },
   badge: { paddingHorizontal: spacing.sm, borderWidth: 1, borderRadius: radius.sm },
   online: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   words: { flexShrink: 1 },
   dot: { width: 10, height: 10, borderWidth: 2, borderRadius: 5 },
-  gridRow: { flexDirection: "row", gap: spacing.md },
-  links: { flexDirection: "row", gap: spacing.md },
   bottom: { gap: spacing.sm, padding: spacing.md, borderTopWidth: 1 },
-  placeholders: { gap: spacing.md },
-  placeholderName: { width: 160, height: 50 },
-  placeholderTile: { flex: 1, height: 190 },
+  placeholder: { height: 92 },
 });

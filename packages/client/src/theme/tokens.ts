@@ -2,47 +2,63 @@
 
 export interface Colors {
   background: string;
+  /** Fields, dialogs and messages. */
   surface: string;
+  /** Cards of zones, and strips. */
+  soft: string;
   border: string;
+  /** Around something to type in: strong enough to find it. */
+  fieldBorder: string;
   text: string;
   textMuted: string;
   primary: string;
   onPrimary: string;
   /** Water is running. Never the only sign of it: always with a word or an icon. */
   water: string;
+  waterSoft: string;
+  /** The dot next to "Controller online". */
+  online: string;
   danger: string;
   onDanger: string;
 }
 
 export const colors: { light: Colors; dark: Colors } = {
   light: {
-    background: "#f4f6f5",
+    background: "#f8f7f3",
     surface: "#ffffff",
-    border: "#c9d3ce",
-    text: "#1d2a24",
-    textMuted: "#53625b",
-    primary: "#0b6b57",
+    soft: "#f2efe8",
+    border: "#dedad0",
+    fieldBorder: "#8b918c",
+    text: "#1f2421",
+    textMuted: "#5a605c",
+    primary: "#25533c",
     onPrimary: "#ffffff",
-    water: "#0b5fa5",
-    danger: "#b3261e",
+    water: "#1a6bb0",
+    waterSoft: "#e8f4fa",
+    online: "#2f9455",
+    danger: "#c62b29",
     onDanger: "#ffffff",
   },
   dark: {
-    background: "#101614",
-    surface: "#19221e",
-    border: "#394640",
-    text: "#e6eeea",
-    textMuted: "#a3b3ab",
-    primary: "#5fd0ae",
-    onPrimary: "#06251c",
-    water: "#8cc4f5",
+    background: "#14211b",
+    surface: "#1b2b23",
+    soft: "#1f3128",
+    border: "#36493f",
+    fieldBorder: "#748a7d",
+    text: "#edefeb",
+    textMuted: "#a9b9af",
+    primary: "#9bd0b1",
+    onPrimary: "#10281c",
+    water: "#86bff5",
+    waterSoft: "#17344a",
+    online: "#5fc987",
     danger: "#ffb4ab",
     onDanger: "#3d0a07",
   },
 };
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
-export const radius = { sm: 8, md: 12 } as const;
-export const fontSize = { sm: 14, md: 16, lg: 20, xl: 28 } as const;
+export const radius = { sm: 10, md: 12 } as const;
+export const fontSize = { sm: 14, md: 16, lg: 20, xl: 28, brand: 34 } as const;
 /** Smallest side of anything that can be tapped. */
 export const touchTarget = 44;

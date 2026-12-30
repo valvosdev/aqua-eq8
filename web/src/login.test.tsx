@@ -15,7 +15,6 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (url: string) => {
     if (url === "/config.json") return new Response('{"apiUrl":"https://api.test"}');
     if (!server.online) throw new TypeError("Failed to fetch");
-    if (url.endsWith("/health")) return new Response("{}");
     const path = url.split("/").pop()!;
     if (path === "stream") return new Response("{}", { status: 503 }); // the dashboard's own business
     server.calls.push(path);
@@ -40,7 +39,7 @@ async function fillAndSend(user = userEvent.setup()) {
 
 test("asking for a page while signed out: sign in, then that page", async () => {
   open("/dashboard?tab=2");
-  await heading("Sign in");
+  await heading("valvos.dev: Log in");
   expect(server.calls).toEqual([]); // no session here: the server isn't asked
   await fillAndSend();
   await heading("Your garden");
@@ -63,12 +62,12 @@ test("signing out; going back doesn't show the dashboard", async () => {
   await fillAndSend();
   await heading("Your garden");
   await userEvent.click(screen.getByRole("link", { name: "Account" }));
-  await userEvent.click(button("Sign out"));
-  await heading("Sign in");
+  await userEvent.click(button("Log out"));
+  await heading("valvos.dev: Log in");
   expect(server.calls).toEqual(["login", "logout"]);
   act(() => window.history.back());
   await waitFor(() => expect(screen.queryByText("Your garden")).toBeNull());
-  await heading("Sign in");
+  await heading("valvos.dev: Log in");
   expect(localStorage.length).toBe(0);
 });
 
@@ -78,17 +77,17 @@ test("signing out without the server says so", async () => {
   await heading("Your garden");
   await userEvent.click(screen.getByRole("link", { name: "Account" }));
   server.online = false;
-  await userEvent.click(button("Sign out"));
+  await userEvent.click(button("Log out"));
   expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server");
-  expect(button("Sign out")).toHaveAttribute("aria-disabled", "false");
+  expect(button("Log out")).toHaveAttribute("aria-disabled", "false");
 });
 
 test("a session that ended meanwhile", async () => {
   localStorage.setItem("aqua.session", "cookie");
   server.answers.refresh = refuse(401, "invalid_session");
   open("/dashboard");
-  await heading("Sign in");
-  expect(screen.getByText("Your session has ended. Sign in again.")).toBeVisible();
+  await heading("valvos.dev: Log in");
+  expect(screen.getByText("Your session has ended. Log in again.")).toBeVisible();
 });
 
 test("the server is down at the start: nobody is signed out", async () => {
@@ -114,8 +113,8 @@ test("wrong details keep the email and point at the password", async () => {
 
 test("an empty form", async () => {
   open("/sign-in");
-  await heading("Sign in");
-  await userEvent.click(button("Sign in"));
+  await heading("valvos.dev: Log in");
+  await userEvent.click(button("Log in"));
   expect(screen.getByLabelText("Email")).toHaveFocus();
   expect(screen.getByText("Enter your password.")).toBeVisible();
   expect(server.calls).toEqual([]);
@@ -129,7 +128,7 @@ test("a locked account counts down; another email can be tried", async () => {
   await fillAndSend(user);
   expect(await screen.findByRole("alert")).toHaveTextContent("This account is locked");
   expect(screen.getByText(/You can try again in 1[34]:\d\d\./)).toBeVisible();
-  await user.click(button("Sign in"));
+  await user.click(button("Log in"));
   expect(server.calls).toEqual(["login"]);
 
   await user.type(screen.getByLabelText("Email"), "x");
@@ -140,7 +139,7 @@ test("a locked account counts down; another email can be tried", async () => {
   await act(() => vi.advanceTimersByTimeAsync(841_000));
   expect(screen.queryByRole("alert")).toBeNull();
   server.answers.login = signedIn;
-  await user.click(button("Sign in"));
+  await user.click(button("Log in"));
   await heading("Your garden");
 });
 
@@ -155,6 +154,6 @@ test("an unconfirmed email goes to the code screen", async () => {
 test("the email goes along from sign-up to sign-in", async () => {
   open("/sign-up");
   await userEvent.type(await screen.findByLabelText("Email"), "ana@example.com");
-  await userEvent.click(screen.getByRole("link", { name: "Sign in" }));
+  await userEvent.click(screen.getByRole("link", { name: "Log in" }));
   expect(await screen.findByLabelText("Email")).toHaveValue("ana@example.com");
 });

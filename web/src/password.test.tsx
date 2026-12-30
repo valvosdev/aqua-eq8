@@ -19,7 +19,6 @@ beforeEach(() => {
   };
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (url === "/config.json") return new Response('{"apiUrl":"https://api.test"}');
-    if (url.endsWith("/health")) return new Response("{}");
     const path = url.split("/").pop()!;
     calls.push({ path, body: JSON.parse(init!.body as string) });
     return new Response(JSON.stringify(answers[path]!.body), { status: answers[path]!.status });
@@ -143,8 +142,8 @@ test("leaving the flow forgets the token", async () => {
   open("/forgot-password");
   await toPassword();
   act(() => window.history.go(-2));
-  await userEvent.click(await screen.findByRole("link", { name: "Back to sign in" }));
-  await heading("Sign in");
+  await userEvent.click(await screen.findByRole("link", { name: "Back to log in" }));
+  await heading("valvos.dev: Log in");
   expect(screen.getByLabelText("Email")).toHaveValue("Ana@Example.com");
   await userEvent.click(screen.getByRole("link", { name: "Forgot password?" }));
   await userEvent.click(await screen.findByRole("button", { name: "Send code" }));
@@ -164,7 +163,7 @@ test("a locked account and a taken email lead here", async () => {
 
   answers.register = refuse(409, "email_taken");
   open("/sign-up");
-  await userEvent.type(await screen.findByLabelText("Name"), "Ana Pop");
+  await userEvent.type(await screen.findByLabelText("Full name"), "Ana Pop");
   await userEvent.type(screen.getByLabelText("Email"), "ana@example.com");
   await userEvent.type(screen.getByLabelText("Password"), "correct horse{Enter}");
   await userEvent.click(await screen.findByRole("link", { name: "Reset password" }));

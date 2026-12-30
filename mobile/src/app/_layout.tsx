@@ -63,7 +63,6 @@ function Screens() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="sign-in" />
         <Stack.Screen name="sign-up" />
         <Stack.Screen name="confirm-email" />
         <Stack.Screen name="forgot-password" />

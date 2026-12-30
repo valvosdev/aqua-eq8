@@ -76,10 +76,11 @@ contract.
 
 ## Screens
 
-- **Mobile**: status at the top, zones as a two-column grid, "Stop all" fixed at the bottom, then next run and activity.
-- **Web**: status and "Stop all" in the header, zones as a four-column grid that narrows to one, next run and activity beside it.
+- **Mobile**: logo, controller name and status at the top, then the next run, one card per zone and the activity. "Stop all" stays fixed at
+  the bottom.
+- **Web**: the same order, zones in two columns that narrow to one, activity beside them. "Stop all" stays at the bottom of the window.
 - Starting a zone asks for 5, 10, 20, 30 or 60 minutes.
-- "Account", at the top, leads to a small page with the user's name, email and "Sign out".
+- "Account", at the top, leads to a small page with the user's name, email and "Log out".
 - Zone names are demo names such as "Front lawn" and "Roses".
 
 ## Data

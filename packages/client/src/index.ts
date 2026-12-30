@@ -11,6 +11,7 @@ export {
   DEFAULT_DURATION_MINUTES, DURATIONS_MINUTES, useDashboard,
   type ZoneChange, type ZoneStatus, type ZoneView,
 } from "./dashboard/useDashboard";
+export { formatTimeLeft, icons, stateIcon, statusText, zoneIcon, type IconName, type StateIcon, type ZoneIcon } from "./dashboard/zoneLook";
 export { describeActivity, formatDuration } from "./dashboard/describeActivity";
 export { formatClock, formatControllerWhen, formatWhen, isElsewhere } from "./dashboard/when";
 export { describeDays, describePlan, findOverlap, isSetUp, totalSeconds, UNCONFIRMED_MS, WEEK, zoneName, type Overlap } from "./schedules/plan";

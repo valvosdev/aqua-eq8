@@ -33,11 +33,11 @@ test("at a glance", async () => {
   await open();
   expect(screen.getByText("Demo data")).toBeVisible();
   expect(screen.getByRole("heading", { name: "Home garden" })).toBeVisible();
-  expect(screen.getByText("Online")).toBeVisible();
+  expect(screen.getByText("Controller online")).toBeVisible();
   expect(screen.getAllByText("Off")).toHaveLength(8);
-  expect(screen.getByText(/^Tomorrow, /)).toBeVisible();
+  expect(screen.getByText(/^Next: tomorrow/i)).toBeVisible();
   expect(screen.getByText("Roses watered for 10 min")).toBeVisible();
-  expect(tile("Master valve").getByText("Master")).toBeVisible();
+  expect(tile("Master valve").getByText("Opens by itself when a zone needs water.")).toBeVisible();
   expect(tile("Master valve").queryByRole("button")).toBeNull();
 });
 
@@ -53,11 +53,11 @@ test("starting a zone, step by step, and stopping it", async () => {
   expect(tile("Roses").getByText("Starting…")).toBeVisible();
   await pass(450);
   expect(tile("Roses").getByText("Opening master valve")).toBeVisible();
-  expect(tile("Master valve").getByText("On")).toBeVisible();
+  expect(tile("Master valve").getByText("Open")).toBeVisible();
   await pass(5_100);
-  expect(tile("Roses").getByText("On")).toBeVisible();
-  expect(tile("Roses").getByText(/^(20:00|19:5\d) left$/)).toBeVisible();
-  expect(screen.getByRole("status")).toHaveTextContent("Roses: On");
+  expect(tile("Roses").getByText("Watering")).toBeVisible();
+  expect(tile("Roses").getByText(/^20 min left$/)).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent("Roses: Watering");
   expect(screen.getByText("Roses turned on")).toBeVisible();
 
   await user.click(button("Stop Roses"));
@@ -72,7 +72,7 @@ test("time runs out", async () => {
   await user.click(screen.getByLabelText("5 min"));
   await user.click(button("Start watering"));
   await pass(5_600);
-  expect(tile("Roses").getByText("On")).toBeVisible();
+  expect(tile("Roses").getByText("Watering")).toBeVisible();
   await pass(300_000);
   expect(tile("Roses").getByText("Off")).toBeVisible();
   expect(screen.getByText("Roses watered for 5 min")).toBeVisible();
@@ -105,7 +105,7 @@ test("no answer: back to the last known state, and another try", async () => {
   await user.click(button("Stop Front lawn"));
   await pass(5_100);
   expect(tile("Front lawn").getByRole("alert")).toHaveTextContent("The controller didn't answer. Try again.");
-  expect(tile("Front lawn").getByText("On")).toBeVisible();
+  expect(tile("Front lawn").getByText("Watering")).toBeVisible();
   await user.click(button("Stop Front lawn"));
   expect(tile("Front lawn").getByText("Stopping…")).toBeVisible();
   expect(tile("Front lawn").queryByRole("alert")).toBeNull();
@@ -117,7 +117,7 @@ test("no answer: back to the last known state, and another try", async () => {
 test("offline: last known states, and controls that say why they don't work", async () => {
   await open("offline");
   expect(screen.getByText(/^Last seen: /)).toBeVisible();
-  expect(tile("Front lawn").getByText("On (last known)")).toBeVisible();
+  expect(tile("Front lawn").getByText("Watering (last known)")).toBeVisible();
   expect(tile("Front lawn").queryByText(/left$/)).toBeNull();
   expect(button("Start Roses")).toHaveAttribute("aria-disabled", "true");
   expect(button("Start Roses")).toHaveAccessibleDescription(/can't be switched from here/);
@@ -201,7 +201,7 @@ test("real data: start, on with the time left, off", async () => {
   expect(screen.getByRole("heading", { name: "Back garden" })).toBeVisible();
   expect(screen.getByText("Live")).toBeVisible();
   expect(screen.getByText(/^Last report from the controller: Today, /)).toBeVisible();
-  for (const absent of ["Demo data", "Online", "Next run"]) expect(screen.queryByText(absent)).toBeNull();
+  for (const absent of ["Demo data", "Controller online", "Nothing scheduled"]) expect(screen.queryByText(absent)).toBeNull();
 
   expect(screen.getByText("Nothing yet")).toBeVisible();
 
@@ -211,10 +211,10 @@ test("real data: start, on with the time left, off", async () => {
   expect(server.posts).toEqual([["/devices/d/zones/3/commands", { action: "on", seconds: 600 }]]);
   await send("device", device("on", new Date(Date.now() + 600_000).toISOString()));
   await send("command", { ...command(), status: "done" });
-  expect(tile("Zone 3").getByText("On")).toBeVisible();
+  expect(tile("Zone 3").getByText("Watering")).toBeVisible();
   expect(screen.getByText("Zone 3 turned on").parentElement).toHaveTextContent(/Today, .* · You$/);
   expect(tile("Zone 1").getByText("State not reported")).toBeVisible();
-  expect(tile("Zone 3").getByText(/^(10:00|9:5\d) left$/)).toBeVisible();
+  expect(tile("Zone 3").getByText(/^10 min left$/)).toBeVisible();
 
   await send("device", device("on")); // now opened by its button
   expect(tile("Zone 3").getByText("Started at the controller")).toBeVisible();
@@ -228,7 +228,7 @@ test("real data: a lost connection leaves only stopping", async () => {
   await send("snapshot", { devices: [device("on", new Date(Date.now() + 600_000).toISOString())] });
   await drop();
   expect(screen.getByText(/^Reconnecting… Last updated: Today, /)).toBeVisible();
-  expect(tile("Zone 3").getByText("On (last known)")).toBeVisible();
+  expect(tile("Zone 3").getByText("Watering (last known)")).toBeVisible();
   expect(tile("Zone 3").queryByText(/left$/)).toBeNull();
   expect(button("Start Zone 2")).toHaveAttribute("aria-disabled", "true");
   expect(button("Start Zone 2")).toHaveAccessibleDescription(/once the connection is back/);

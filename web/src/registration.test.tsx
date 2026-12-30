@@ -21,7 +21,6 @@ beforeEach(() => {
   answers = { register: registered, verify: session, resend: { status: 200, body: { code_sent: true, expires_in_seconds: 600 } } };
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     if (url === "/config.json") return new Response('{"apiUrl":"https://api.test"}');
-    if (url.endsWith("/health")) return new Response("{}");
     const path = url.split("/").pop()!;
     calls.push({ path, body: JSON.parse(init!.body as string) });
     const answer = answers[path]!;
@@ -41,7 +40,7 @@ async function open(path: string) {
 }
 
 async function fillAndSend(user = userEvent.setup()) {
-  await user.type(screen.getByLabelText("Name"), "Ana Pop");
+  await user.type(screen.getByLabelText("Full name"), "Ana Pop");
   await user.type(screen.getByLabelText("Email"), "Ana@example.com");
   await user.type(screen.getByLabelText("Password"), "correct horse");
   await user.click(button("Create account"));
@@ -49,7 +48,7 @@ async function fillAndSend(user = userEvent.setup()) {
 
 test("signs up, confirms and is signed in", async () => {
   await open("/");
-  await userEvent.click(screen.getByRole("link", { name: "Create account" }));
+  await userEvent.click(screen.getByRole("link", { name: "Sign up" }));
   await fillAndSend();
   expect(await screen.findByText("Enter the code we sent to ana@example.com.")).toBeVisible();
   expect(calls[0]).toEqual({ path: "register", body: { name: "Ana Pop", email: "Ana@example.com", password: "correct horse" } });
@@ -78,8 +77,8 @@ test("a problem appears on leaving a field, not while typing, and goes once it c
 test("sending an empty form shows every problem and calls nothing", async () => {
   await open("/sign-up");
   await userEvent.click(button("Create account"));
-  expect(screen.getByLabelText("Name")).toHaveFocus();
-  for (const label of ["Name", "Email", "Password"]) expect(screen.getByLabelText(label)).toBeInvalid();
+  expect(screen.getByLabelText("Full name")).toHaveFocus();
+  for (const label of ["Full name", "Email", "Password"]) expect(screen.getByLabelText(label)).toBeInvalid();
   expect(calls).toEqual([]);
 });
 
@@ -110,7 +109,7 @@ test("the server is down: what was typed stays", async () => {
   await open("/sign-up");
   await fillAndSend();
   expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server");
-  expect(screen.getByLabelText("Name")).toHaveValue("Ana Pop");
+  expect(screen.getByLabelText("Full name")).toHaveValue("Ana Pop");
   answers.register = registered;
   await userEvent.click(button("Create account"));
   expect(await screen.findByRole("heading", { name: "Confirm your email" })).toBeVisible();
@@ -202,5 +201,5 @@ test.each([
 test("the code screen without a sign-up", async () => {
   sessionStorage.setItem("aqua.pendingSignUp", "{broken");
   await open("/confirm-email");
-  expect(await screen.findByRole("heading", { name: "Create your account" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "valvos.dev: Create your account" })).toBeVisible();
 });

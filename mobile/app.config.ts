@@ -26,9 +26,19 @@ const config: ExpoConfig = {
   platforms: ["ios", "android"], // the web app is in web/
   orientation: "portrait",
   userInterfaceStyle: "automatic",
-  ios: { bundleIdentifier: profile.id, supportsTablet: true },
+  icon: "./assets/icon.png",
+  ios: {
+    bundleIdentifier: profile.id,
+    supportsTablet: true,
+    icon: { light: "./assets/icon.png", dark: "./assets/icon-dark.png", tinted: "./assets/icon-tinted.png" },
+  },
   android: {
     package: profile.id,
+    adaptiveIcon: {
+      foregroundImage: "./assets/icon-android.png",
+      monochromeImage: "./assets/icon-android-mono.png",
+      backgroundColor: "#f9f8f4",
+    },
     // The Bluetooth library asks for these too, but only its Wi-Fi way of setting up needs them.
     blockedPermissions: ["ACCESS_COARSE_LOCATION", "ACCESS_WIFI_STATE", "CHANGE_WIFI_STATE", "CHANGE_NETWORK_STATE"].map(
       (name) => `android.permission.${name}`,
@@ -45,7 +55,15 @@ const config: ExpoConfig = {
         bluetoothAlwaysPermission: "Aqua:eq8 uses Bluetooth to find your controller and connect it to your Wi-Fi.",
       },
     ],
-    ["expo-splash-screen", { backgroundColor: "#f4f6f5", dark: { backgroundColor: "#101614" } }],
+    [
+      "expo-splash-screen",
+      {
+        image: "./assets/mark.png",
+        imageWidth: 140,
+        backgroundColor: "#f8f7f3",
+        dark: { image: "./assets/mark-dark.png", backgroundColor: "#14211b" },
+      },
+    ],
   ],
 };
 
