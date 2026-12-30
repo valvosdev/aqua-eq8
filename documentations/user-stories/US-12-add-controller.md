@@ -149,7 +149,7 @@ Shared client
 Mobile
 
 - [x] Page, links, Bluetooth library, permissions, tests
-- [ ] Builds for iOS and Android
+- [x] Builds for iOS and Android
 
 Web
 

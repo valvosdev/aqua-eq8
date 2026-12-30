@@ -3,6 +3,7 @@ import {
   type DashboardSnapshot, type DashboardSource, type SetupField,
 } from "@aqua-eq8/client";
 import { Redirect, useRouter } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { bluetoothFinder } from "../../bluetoothFinder";
@@ -21,16 +22,17 @@ export default function SetupScreen() {
   const { session } = useAuth();
   const { source } = useGarden();
   const { snapshot, error, retry } = useSnapshot(source, useVisible());
+  const [inPassword, setInPassword] = useState(false);
   const back = () => router.dismissTo("/dashboard");
   if (session && session.account.role !== "OWNER") return <Redirect href="/dashboard" />;
   return (
-    <FormScreen>
+    <FormScreen showEnd={inPassword}>
       <Button kind="link" label={t("common.back")} onPress={back} />
       <Text size="xl" bold accessibilityRole="header">
         {t("setup.title")}
       </Text>
       {snapshot ? (
-        <Steps source={source} device={snapshot.device} onDone={back} />
+        <Steps source={source} device={snapshot.device} onPassword={setInPassword} onDone={back} />
       ) : error ? (
         <Message
           title={t("dashboard.failedTitle")}
@@ -44,7 +46,15 @@ export default function SetupScreen() {
   );
 }
 
-function Steps({ source, device, onDone }: { source: DashboardSource; device: DashboardSnapshot["device"]; onDone: () => void }) {
+interface StepsProps {
+  source: DashboardSource;
+  device: DashboardSnapshot["device"];
+  /** Whether the Wi-Fi password, the last field, has the focus. */
+  onPassword: (focused: boolean) => void;
+  onDone: () => void;
+}
+
+function Steps({ source, device, onPassword, onDone }: StepsProps) {
   const { t } = useTranslation();
   const setup = useControllerSetup(source, source.finder ?? bluetoothFinder, device, t("setup.defaultName"));
   const { step, busy, networks, values } = setup;
@@ -87,7 +97,14 @@ function Steps({ source, device, onDone }: { source: DashboardSource; device: Da
       <>
         <Text bold>{setup.controller}</Text>
         {setup.isNew && <Field label={t("setup.name")} autoComplete="off" {...field("name")} />}
-        <Field label={t("setup.pin")} hint={t("setup.pinHint")} {...unsaved} keyboardType="number-pad" {...field("pin")} />
+        <Field
+          label={t("setup.pin")}
+          hint={t("setup.pinHint")}
+          {...unsaved}
+          keyboardType="number-pad"
+          {...field("pin")}
+          onSubmitEditing={() => void setup.submitPin()}
+        />
         <Failure error={setup.failure} />
         <Button label={busy ? t("setup.connecting") : t("setup.connect")} busy={busy} onPress={() => void setup.submitPin()} />
         <Button kind="link" label={t("setup.otherController")} disabled={busy} onPress={setup.restart} />
@@ -114,7 +131,17 @@ function Steps({ source, device, onDone }: { source: DashboardSource; device: Da
         ))}
         <Button kind="link" label={t("setup.searchAgain")} disabled={busy} onPress={() => void setup.searchNetworks()} />
         <Field label={t("setup.wifiName")} autoCapitalize="none" {...unsaved} {...field("wifiName")} />
-        <Field label={t("setup.wifiPassword")} password autoCapitalize="none" {...unsaved} {...field("wifiPassword")} />
+        <Field
+          label={t("setup.wifiPassword")}
+          password
+          autoCapitalize="none"
+          {...unsaved}
+          {...field("wifiPassword")}
+          onFocus={() => onPassword(true)}
+          onBlur={() => onPassword(false)}
+          returnKeyType="go"
+          onSubmitEditing={() => void setup.submitWifi()}
+        />
         <Text size="sm" color="textMuted">
           {t("setup.privacy")}
         </Text>

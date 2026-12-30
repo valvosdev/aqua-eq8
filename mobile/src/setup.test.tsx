@@ -61,7 +61,7 @@ test("adds a controller, with a wrong PIN and a wrong Wi-Fi password on the way"
       autoComplete: "off", textContentType: "oneTimeCode", importantForAutofill: "noExcludeDescendants", autoCorrect: false, spellCheck: false,
     });
   await type("Wi-Fi password", "wrong");
-  await press("Connect to Wi-Fi");
+  await fireEvent(screen.getByLabelText("Wi-Fi password"), "submitEditing"); // the keyboard's own button
   await screen.findByText("The controller couldn't sign in to the Wi-Fi. Check the password.", undefined, slow);
   await type("Wi-Fi password", "s3cret-lawn");
   await press("Connect to Wi-Fi");
